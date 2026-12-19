@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: returnless
+    runtime: docker
+    plan: free
+    dockerfilePath: ./returnless-upload/Dockerfile
+    dockerContext: ./returnless-upload
+    healthCheckPath: /healthz
+    envVars:
+      - key: API_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DEMO_INBOX
+        value: "1"
+      - key: WEBHOOK_SECRET
+        generateValue: true
