@@ -1,0 +1,18 @@
+# ReturnLess
+
+Returns intelligence for online marketplaces. An AI agent team finds why products come back, separates honest returns from abuse *signals*, nudges shoppers before checkout, and proves the rupee impact with a holdout test.
+
+| Folder | What it is |
+|---|---|
+| `web/` | Animated product UI (served by the backend; also works alone in rules-only mode, or inside Claude) |
+| `backend/` | Real API: CSV ingest + column mapping, rules engine, 5 agents + orchestrator, human approval, signed webhook, audit log, tests |
+
+## Start it on a Mac
+Double-click `start.command`. The first start installs what it needs (internet required); then your browser opens `http://127.0.0.1:8765`. Keep the Terminal window open while you use it.
+
+Live agents use `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` from `backend/.env` if there is one, otherwise the Claude Code login on this computer (this counts towards that plan's usage). With neither, agents run on plain rules.
+
+## Put it online
+`render.yaml` and `Dockerfile` run the page and API as one free Render service. Live agents online need a `GEMINI_API_KEY` (free tier, from aistudio.google.com) or an `ANTHROPIC_API_KEY`. Google may use free-tier content to improve its products, so use synthetic data only. Visitors are asked for the `API_KEY` that Render generates.
+
+API details: `backend/README.md`. See `ETHICS.md` for guardrails. All sample data is synthetic. License: MIT.
