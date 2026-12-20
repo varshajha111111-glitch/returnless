@@ -92,6 +92,7 @@ nav.tabs button:hover,nav.tabs button.on{color:var(--ink)}
 </section>
 
 <main class="wrap" id="main">
+<form class="keybar" id="keybar"><span id="keymsg"></span><input type="password" id="keyin" placeholder="Access key" aria-label="Access key" autocomplete="off"><button class="btn" type="submit">Connect</button></form>
 
 <!-- COMMAND CENTER -->
 <section class="view" id="v-command">
@@ -149,9 +150,9 @@ table.heat td:hover{transform:scale(1.12)}
     <div class="mgrid" id="mapbody"></div>
     <div id="mretwrap" style="margin-top:14px"><b>Which values mean “returned”?</b><div class="rv-list" id="mret"></div></div>
     <div style="margin-top:14px"><b>Preview of how we read your first rows</b><div id="mprev"></div></div>
-    <p id="merr" style="color:var(--d);margin-top:10px;font-size:14px"></p>
-    <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="mapOK">Confirm &amp; analyse</button><button class="btn ghost" id="mapNo">Cancel</button></div>
+    <div class="mapbar"><p id="merr" style="color:var(--d);flex-basis:100%;margin:0;font-size:14px"></p><span><b>One last step:</b> press Confirm to update the dashboard with your file.</span><button class="btn" id="mapOK">Confirm &amp; analyse</button><button class="btn ghost" id="mapNo">Cancel</button></div>
   </div>
+  <div class="dsbar" id="dsbar"></div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2" style="margin-top:14px">
     <div class="card rv"><h3>Why products come back</h3><p class="mut" style="font-size:14px"><span id="mixsub">Share of all returns by reason · synthetic marketplace, 120 products, 20 sellers</span></p>
@@ -187,7 +188,11 @@ table.heat td:hover{transform:scale(1.12)}
 .ag{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px 10px;text-align:center;font-size:13px;transition:.4s;position:relative}
 .ag .ic{font-size:24px;display:block;margin-bottom:4px}.ag small{display:block;color:var(--mut);margin-top:2px}
 .ag.run{border-color:var(--a);animation:bob 1s ease-in-out infinite}
-.ag.run::after{content:"";position:absolute;inset:-1px;border-radius:16px;border:2px solid transparent;border-top-color:var(--b);animation:spin 1s linear infinite}
+#mapcard{overflow:visible}.mapbar{position:sticky;bottom:10px;z-index:5;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px;padding:12px 14px;border-radius:16px;background:#1b1d33;border:1px solid var(--b);box-shadow:0 10px 30px rgba(0,0,0,.5)}.mapbar span{flex:1;min-width:200px;font-size:14px}
+.dsbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:12px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);font-size:14px;scroll-margin-top:90px}.dsbar.real{border-color:#2EE6A6;background:rgba(46,230,166,.1)}.dsbar b{font-weight:600}
+.keybar{display:none;gap:10px;flex-wrap:wrap;align-items:center;margin:14px auto 0;padding:12px 16px;border-radius:14px;border:1px solid #FFB547;background:rgba(255,181,71,.12);font-size:14px}.keybar.on{display:flex}.keybar span{flex:1;min-width:220px}.keybar input{padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:#14162a;color:#fff;font:inherit}
+.kpis.fresh>*{animation:fresh 1.6s ease-out 2}@keyframes fresh{0%{box-shadow:0 0 0 0 rgba(46,230,166,.9)}100%{box-shadow:0 0 0 14px rgba(46,230,166,0)}}
+.ag.run::after{content:"";position:absolute;inset:-1px;border-radius:16px;border:2px solid var(--b);animation:agp 1s ease-in-out infinite alternate}@keyframes agp{from{opacity:.15}to{opacity:.9}}
 .ag.done{border-color:rgba(46,230,166,.6);background:rgba(46,230,166,.07)}
 .ag.fb{border-color:rgba(255,181,71,.6)}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes bob{50%{transform:translateY(-4px)}}
@@ -271,7 +276,7 @@ select option{background:#14162a}
 @media(max-width:860px){.trio{grid-template-columns:1fr}}
 </style>
   <h2 class="sec" style="margin-top:6px">Impact &amp; ROI — the number a CFO will ask for</h2>
-  <p class="sub">Move the sliders. All inputs are <b>assumptions to validate in a pilot</b>, not claims.</p>
+  <p class="sub">Move the sliders. All inputs are <b>assumptions to validate in a pilot</b>, not claims. <span id="i-src"></span></p>
   <div class="rk">
     <div class="card">
       <div class="fld"><label>Orders per year in pilot category <b id="i-ov">20 M</b></label><input type="range" id="i-o" min="1" max="100" value="20"></div>
@@ -345,8 +350,9 @@ const DEMO=SKUS.slice();recompute();
 /* ---------- backend connection ---------- */
 const API={on:false,base:(document.querySelector('meta[name="returnless-api"]')?.content||'').replace(/\/$/,''),key:sessionStorage.getItem('rl-key')||'',ds:'demo',health:null};
 async function api(path,body){const send=()=>fetch(API.base+path,{method:body?'POST':'GET',body:body instanceof FormData?body:body?JSON.stringify(body):undefined,headers:{...(body&&!(body instanceof FormData)?{'content-type':'application/json'}:{}),...(API.key?{'x-api-key':API.key}:{})}});
- let x=await send();if(x.status===401){const k=prompt('This ReturnLess server needs an access key:');if(k){API.key=k.trim();sessionStorage.setItem('rl-key',API.key);x=await send()}}
+ let x=await send();if(x.status===401){const had=!!API.key;API.key='';sessionStorage.removeItem('rl-key');askKey(had);throw new Error(had?'That access key is not right.':'Access key needed.')}
  if(!x.ok){let d;try{d=(await x.json()).detail}catch(e){}throw new Error(typeof d==='string'?d:d?.message||'Server error '+x.status)}return x}
+function askKey(wrong){$('keymsg').textContent=wrong?'That access key is not right. Please check it and try again.':'Live AI and Activity are off. Enter the access key to turn them on. Without it, the page still works with rules only.';$('keybar').classList.add('on')}
 const apiJ=async(p,b)=>(await api(p,b)).json();
 /* ---------- tabs + routing ---------- */
 const VIEWS=['command','agents','risk','impact','trust','activity'],seen={};
@@ -505,17 +511,20 @@ function buildSkus(rows,ix,pii,retSet){const notes=[],data=rows.slice(1);
  if(ix.reason<0)notes.push('No return_reason column — all returns shown as “Changed mind / unspecified”.');if(ix.cust<0||ix.days<0)notes.push('Abuse signals need customer_id and days_to_return — none shown.');if(ix.cat<0)notes.push('No category column — one benchmark for all products.');if(ix.seller<0)notes.push('No seller column — seller view is a single bar.');if(ix.price<0)notes.push('No price column — cost uses ₹250 flat per return.');if(ix.pay<0)notes.push('No payment column — COD share unavailable.');
  return{notes,list:keep.map(o=>{const rt=Math.max(1,o.ret),ab=Math.min(.6,o.ab/rt),sh={};for(const k in o.sh)sh[k]=o.sh[k]/rt*(1-ab);sh.abuse=ab;const cs=Object.values(o.cu),br=cs.length?cs.filter(x=>x>1).length/cs.length:0;
   return{id:o.id,name:o.name||o.id,cat:o.cat,bench:Math.max(.03,cat[o.cat].r/cat[o.cat].n),seller:o.seller,price:o.pr&&o.n?Math.round(o.pr/o.n):0,orders:o.n,returns:o.ret,rate:o.ret/o.n,sh,cod:o.cod/o.n,brk:br,rep:o.rep/rt,late:o.late/rt,devCm:null,runsSmall:null,colorRep:null}})}}
-function loadSkus(list,real,label,notes){$('mapcard').style.display='none';setStep(real?4:1);if(!list.length)throw new Error('No products with enough orders to analyse.');SKUS=list;MODE.real=real;recompute();if(!T.returns)throw new Error('No returned rows found in this file.');renderCommand();renderPick();
+function loadSkus(list,real,label,notes){if(!list.length)throw new Error('No product has at least 20 orders, so there is too little data to judge. Please upload a file with more orders.');if(!list.some(s=>s.returns))throw new Error('No returned orders found. Check which values mean “returned” above.');$('mapcard').style.display='none';setStep(real?4:1);SKUS=list;MODE.real=real;$('result').textContent='';recompute();renderCommand();renderPick();
  document.querySelectorAll('#v-command .rv').forEach(e=>e.classList.add('in'));animCommand();
  $('dbadge').lastChild.textContent=real?label+(API.on?' · analysed by the ReturnLess server':' · processed in your browser'):'Demo on 100% synthetic data · no real customer or seller records';
  $('mixsub').textContent='Share of all returns by reason · '+(real?label+', '+list.length+' products, '+new Set(list.map(s=>s.seller)).size+' sellers':'synthetic marketplace, 120 products, 20 sellers');
- const u=$('dnotes');u.textContent='';(real?['Loaded '+list.length+' products and '+T.orders.toLocaleString('en-IN')+' order lines. Benchmarks are each category’s own average in this file.'].concat(notes):['Back on synthetic demo data.']).forEach(x=>u.append(el('li','',x)));toast(real?'Your data is loaded':'Demo data restored')}
+ const u=$('dnotes');u.textContent='';(real?['Loaded '+list.length+' products and '+T.orders.toLocaleString('en-IN')+' order lines. Benchmarks are each category’s own average in this file.'].concat(notes):['Back on synthetic demo data.']).forEach(x=>u.append(el('li','',x)));dsBar(real?label:'');fillFromData(real);toast(real?'Dashboard updated with your file':'Demo data restored');if(real){const k=$('kpis');k.classList.remove('fresh');void k.offsetWidth;k.classList.add('fresh');$('dsbar').scrollIntoView({behavior:'smooth',block:'start'})}}
+function dsBar(label){const b=$('dsbar');b.textContent='';b.classList.toggle('real',!!label);b.append(el('span','',label?'✅ Showing your file:':'Showing demo data.'));if(label)b.append(el('b','',label));b.append(el('span','mut',T.orders.toLocaleString('en-IN')+' orders · '+T.returns.toLocaleString('en-IN')+' returned · '+SKUS.length+' products'))}
+function fillFromData(real){const set=(id,v)=>{const e=$(id);e.value=Math.min(+e.max,Math.max(+e.min,v))};let a=1100,r=22,c=260;if(real){const p=SKUS.filter(s=>s.price>0),n=p.reduce((x,s)=>x+s.orders,0);if(n)a=p.reduce((x,s)=>x+s.price*s.orders,0)/n;r=T.returns/T.orders*100;c=T.cost/T.returns;const k=CASES[0]&&CATS.find(x=>x.k===CASES[0].cat);if(k)$('r-cat').value=k.k}
+ set('i-a',a);set('i-r',r);set('i-c',c);$('i-src').textContent=real?'Order value, return rate and cost per return are filled in from your file. Orders per year and the reduction are assumptions you can change.':'';calcImpact();calcRisk()}
 function runCSV(text,label){try{const rows=parseCSV(text);if(rows.length<2)throw new Error('The file looks empty.');showMap(rows,label)}catch(e){const u=$('dnotes');u.textContent='';u.append(el('li','',e.message||'Could not read this file.'));toast('Could not load that file')}}
 
 function setStep(n){document.querySelectorAll('#steps .stp').forEach((e,i)=>{e.classList.toggle('on',i===n-1);e.classList.toggle('done',i<n-1)})}
 let MAP=null;
 const guessRet=v=>/^(1|true|yes|y)$|return|rto|refund/i.test(v);
-function showMap(rows,label){const {ix,pii}=autoMap(rows);MAP={rows,label,ix,pii,ret:new Set()};setStep(3);renderMap();$('mapcard').style.display='block';$('mapcard').scrollIntoView({behavior:'smooth',block:'center'})}
+function showMap(rows,label){const {ix,pii}=autoMap(rows);MAP={rows,label,ix,pii,ret:new Set()};setStep(3);renderMap();$('mapcard').style.display='block';$('mapcard').style.scrollMarginTop='80px';$('mapcard').scrollIntoView({behavior:'smooth',block:'start'})}
 function renderMap(){const H=MAP.rows[0],g=$('mapbody');g.textContent='';
  FIELDS.forEach(f=>{const row=el('div','mrow'),lab=el('div','mlab');lab.append(el('b','',f[1]+(f[2]?' *':'')),el('small','mut',f[3]));const sel=el('select');sel.id='mp-'+f[0];sel.append(new Option('— not in my file —','-1'));H.forEach((h,i)=>{const o=new Option(h+(MAP.pii.has(i)?'  (personal data — locked)':''),String(i));o.disabled=MAP.pii.has(i);sel.append(o)});sel.value=String(MAP.ix[f[0]]);
   sel.onchange=()=>{MAP.ix[f[0]]=+sel.value;if(f[0]==='ret')renderRet(true);updEx();prev()};const ex=el('small','mut');ex.id='mx-'+f[0];row.append(lab,sel,ex);g.append(row)});
@@ -557,21 +566,22 @@ function confetti(x,y){if(reduce)return;const cv=$('fx'),c=cv.getContext('2d');c
 /* ---------- activity ---------- */
 function table(box,head,rows,empty){box.textContent='';if(!rows.length){box.append(el('p','mut',empty));return}const t=el('table','act-t'),h=el('tr');head.forEach(x=>h.append(el('th','',x)));t.append(h);rows.forEach(r=>{const tr=el('tr');r.forEach(x=>tr.append(el('td','',x)));t.append(tr)});box.append(t)}
 const when=s=>new Date(s*1000).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
-async function loadActivity(){if(!API.on){['a-runs','a-inbox','a-audit'].forEach(i=>{$(i).textContent='';$(i).append(el('p','mut','Start the ReturnLess server to see this.'))});return}
+async function loadActivity(){if(!API.on){['a-runs','a-inbox','a-audit'].forEach(i=>{$(i).textContent='';$(i).append(el('p','mut',$('keybar').classList.contains('on')?'Enter the access key at the top of the page to see this.':'Start the ReturnLess server to see this.'))});return}
  try{const[runs,inb,aud]=await Promise.all([apiJ('/v1/runs'),apiJ('/v1/inbox'),apiJ('/v1/audit?limit=30')]);
   table($('a-runs'),['When','Product','Agents','Status','Decided by','Delivery'],runs.map(r=>{const ai=Object.values(r.modes).filter(m=>m==='ai').length,d=r.decision;return[when(r.created),r.sku,ai+' AI, '+(5-ai)+' rules',{pending_approval:'Waiting for a person',approved:'Approved',changes_requested:'Changes requested'}[r.status]||r.status,d?d.decided_by:'—',!d?'—':d.webhook.sent?'Delivered':'Not sent: '+d.webhook.reason]}),'No agent runs yet. Open Agent Team and press Run.');
   const b=$('a-inbox');b.textContent='';if(!inb.length)b.append(el('p','mut','Empty. Approve a plan to send one.'));inb.slice(0,5).forEach(m=>{const d=el('div','draft');d.textContent=when(m.ts)+' · '+m.sku+' · approved by '+m.approved_by+'\n\n'+m.seller_message.subject+'\n'+m.seller_message.message+'\n\nNext steps:\n'+m.seller_message.next_steps.map(x=>'• '+x).join('\n');b.append(d)});
   table($('a-audit'),['When','Who','Event','Reference'],aud.map(a=>[when(a.ts),a.actor,a.event.replace(/_/g,' '),a.detail.run||a.detail.dataset||'']),'Nothing logged yet.')}catch(e){toast(e.message)}}
 async function connect(){if(self.claude?.use||(!API.base&&!location.protocol.startsWith('http')))return;
  let h;try{h=await(await fetch(API.base+'/healthz')).json()}catch(e){return}if(h?.service!=='returnless')return;
- try{API.health=h;const d=await apiJ('/v1/datasets/demo/products');API.on=true;SKUS=d.products;recompute();renderCommand();renderPick();document.querySelectorAll('#v-command .rv').forEach(e=>e.classList.add('in'));animCommand();
+ try{API.health=h;const d=await apiJ('/v1/datasets/demo/products');API.on=true;$('keybar').classList.remove('on');$('keyin').value='';if(!MODE.real){SKUS=d.products;recompute();renderCommand();renderPick();document.querySelectorAll('#v-command .rv').forEach(e=>e.classList.add('in'));animCommand();dsBar('')}else if(MAP)await uploadServer();
   const c=$('conn');c.textContent='Connected to ReturnLess server';c.className='chip ok';$('mode').textContent=h.ai_enabled?'Live AI · '+h.model:'Rules only: AI not set up on the server';
   $('t-up').textContent='Any CSV works. Personal-data columns are removed before upload.';
   $('t-data').textContent='Upload a returns CSV (one row per order line). Only the columns you match are sent to the ReturnLess server. It keeps per-product totals, never raw rows or customer IDs, and only those totals go to the AI.';
   $('t-map').textContent='AI sees column names and 3 example values per column (personal-data columns excluded).';
   delete seen.risk;delete seen.impact;show(location.hash.slice(1)||'command',false)}
- catch(e){API.on=false;toast('Could not connect: '+e.message)}}
-show(location.hash.slice(1)||'command',false);connect();
+ catch(e){API.on=false;if(!$('keybar').classList.contains('on'))toast('Could not connect: '+e.message)}}
+$('keybar').onsubmit=async e=>{e.preventDefault();const k=$('keyin').value.trim();if(!k)return;API.key=k;sessionStorage.setItem('rl-key',k);await connect();if(API.on)toast('Connected. Live AI and Activity are on.')};
+dsBar('');show(location.hash.slice(1)||'command',false);connect();
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
