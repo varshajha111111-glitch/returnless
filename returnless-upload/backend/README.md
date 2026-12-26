@@ -25,7 +25,7 @@ Tests: `pip install pytest && pytest -q`
 
 ## Deploy free
 Push the whole repo to GitHub, then Render.com -> New -> Blueprint -> pick the repo (`render.yaml` is at the top level). Copy the generated `API_KEY`; the page asks for it. Add `GEMINI_API_KEY` (free tier) or `ANTHROPIC_API_KEY` for live model agents.
-Note: free instances sleep when idle and the SQLite file resets on redeploy; use a managed Postgres for production.
+Storage: set `DATABASE_URL` (Postgres, e.g. free Neon) and data is kept across restarts and redeploys; without it a local SQLite file is used. Free Render instances sleep after 15 idle minutes, so an external ping to `/healthz` every 10 minutes keeps it awake.
 
 ## Guardrails (enforced in code, covered by tests)
 - Customer IDs are used in memory only; raw rows are never stored
@@ -36,4 +36,4 @@ Note: free instances sleep when idle and the SQLite file resets on redeploy; use
 - Human decision required; only an approval can call the webhook; every step audited
 
 ## Production path
-Swap SQLite for Postgres, run agents in a job queue, add per-customer auth (SSO), deploy inside the customer's cloud, add warehouse connectors (BigQuery/Snowflake), train and fairness-audit the risk model on pilot data.
+Run agents in a job queue, add per-customer auth (SSO), deploy inside the customer's cloud, add warehouse connectors (BigQuery/Snowflake), train and fairness-audit the risk model on pilot data.

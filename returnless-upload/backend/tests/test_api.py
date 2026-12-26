@@ -97,10 +97,10 @@ def test_demo_webhook_needs_signature(): assert c.post("/demo/webhook", json={"x
 
 def test_gemini_moves_to_next_model_when_busy(monkeypatch):
     import asyncio, httpx
-    monkeypatch.setenv("GEMINI_API_KEY", "g"); monkeypatch.setenv("GEMINI_MODELS", "busy,good"); seen = []
+    monkeypatch.setenv("GEMINI_API_KEY", "g"); monkeypatch.setenv("GEMINI_MODELS", "busy,good"); monkeypatch.setattr(agents, "GEMINI_WAITS", (0, 0, 0)); monkeypatch.setattr(agents, "_gemini_slots", None); seen = []
     def reply(req):
         m = json.loads(req.content)["model"]; seen.append(m); assert req.headers["authorization"] == "Bearer g"
         return httpx.Response(429) if m == "busy" else httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": '{"a":1}'}}]})
     real = httpx.AsyncClient
     monkeypatch.setattr(httpx, "AsyncClient", lambda **k: real(transport=httpx.MockTransport(reply)))
-    assert agents.provider() == "gemini" and asyncio.run(agents.llm_call("hi")) == '{"a":1}' and seen == ["busy", "good"]
+    assert agents.provider() == "gemini" and asyncio.run(agents.llm_call("hi")) == '{"a":1}' and seen == ["busy", "busy", "busy", "good"]

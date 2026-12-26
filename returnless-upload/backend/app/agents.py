@@ -131,14 +131,24 @@ def gemini_models(): return [m.strip() for m in (os.getenv("GEMINI_MODELS") or "
 def model_name(): return gemini_models()[0] if provider() == "gemini" else MODEL
 
 
+_gemini_slots = None
+GEMINI_WAITS = (0, 4, 10)   # seconds to wait before each try on a busy model
+
+
 async def _gemini_call(prompt, system):
-    """Google's OpenAI-compatible endpoint. If a model is busy, over its free limit or retired, the next one is tried."""
+    """Google's OpenAI-compatible endpoint. Free-tier limits are per minute, so only a few calls run at once and a busy
+    model is retried after a short wait; if a model is still busy, over its limit or retired, the next one is tried."""
     import httpx
+    global _gemini_slots
+    if _gemini_slots is None: _gemini_slots = asyncio.Semaphore(int(os.getenv("GEMINI_PARALLEL", "3")))
     url = os.getenv("GEMINI_BASE_URL") or "https://generativelanguage.googleapis.com/v1beta/openai/"
-    async with httpx.AsyncClient(timeout=45) as c:
+    async with _gemini_slots, httpx.AsyncClient(timeout=45) as c:
         for model in gemini_models():
-            r = await c.post(url.rstrip("/") + "/chat/completions", headers={"authorization": "Bearer " + os.environ["GEMINI_API_KEY"]},
-                             json={"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]})
+            for wait in GEMINI_WAITS:
+                if wait: await asyncio.sleep(wait)
+                r = await c.post(url.rstrip("/") + "/chat/completions", headers={"authorization": "Bearer " + os.environ["GEMINI_API_KEY"]},
+                                 json={"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]})
+                if r.status_code not in (429, 500, 503): break
             if r.status_code in (404, 429, 500, 503): continue
             if r.status_code != 200: raise ValueError(f"gemini answered {r.status_code}")   # never include the response or key in logs
             ch = r.json()["choices"][0]

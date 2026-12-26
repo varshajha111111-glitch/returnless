@@ -32,7 +32,7 @@ def auth(x_api_key: str = Header(default="")):
 
 @app.get("/healthz")
 def healthz(): return {"ok": True, "service": "returnless", "ai_enabled": bool(agents.provider()), "ai_provider": agents.provider(), "model": agents.model_name(),
-                       "auth": bool(API_KEY), "webhook": bool(WEBHOOK_URL), "simulated_inbox": DEMO_INBOX}
+                       "auth": bool(API_KEY), "webhook": bool(WEBHOOK_URL), "simulated_inbox": DEMO_INBOX, "database": db.KIND}
 
 
 @app.get("/", include_in_schema=False)

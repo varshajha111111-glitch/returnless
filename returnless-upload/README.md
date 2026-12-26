@@ -12,7 +12,14 @@ Double-click `start.command`. The first start installs what it needs (internet r
 
 Live agents use `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` from `backend/.env` if there is one, otherwise the Claude Code login on this computer (this counts towards that plan's usage). With neither, agents run on plain rules.
 
-## Put it online
-`render.yaml` and `Dockerfile` run the page and API as one free Render service. Live agents online need a `GEMINI_API_KEY` (free tier, from aistudio.google.com) or an `ANTHROPIC_API_KEY`. Google may use free-tier content to improve its products, so use synthetic data only. Visitors are asked for the `API_KEY` that Render generates.
+## Put it online (free, always on, data kept)
+| Piece | Free service | Setting |
+|---|---|---|
+| Page + API | Render web service (`render.yaml` + `Dockerfile`) | Render generates `API_KEY`; visitors type it in once |
+| Database | Neon Postgres (neon.tech) | `DATABASE_URL`: data survives restarts and redeploys |
+| Live agents | Google Gemini (aistudio.google.com) | `GEMINI_API_KEY`. Google may use free-tier content to improve its products, so use synthetic data only |
+| Stay awake | cron-job.org pings `https://<your-app>.onrender.com/healthz` every 10 minutes | Render's free plan sleeps after 15 idle minutes; the ping prevents that |
+
+`/healthz` shows `"database": "postgres"` and `"ai_provider": "gemini"` when everything is connected.
 
 API details: `backend/README.md`. See `ETHICS.md` for guardrails. All sample data is synthetic. License: MIT.
