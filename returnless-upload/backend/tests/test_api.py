@@ -104,3 +104,27 @@ def test_gemini_moves_to_next_model_when_busy(monkeypatch):
     real = httpx.AsyncClient
     monkeypatch.setattr(httpx, "AsyncClient", lambda **k: real(transport=httpx.MockTransport(reply)))
     assert agents.provider() == "gemini" and asyncio.run(agents.llm_call("hi")) == '{"a":1}' and seen == ["busy", "busy", "busy", "good"]
+
+def test_signup_login_logout():
+    r = c.post("/v1/auth/signup", json={"name": "Asha Rao", "email": "Asha@Example.com", "password": "short"}); assert r.status_code == 422
+    r = c.post("/v1/auth/signup", json={"name": "Asha Rao", "email": "Asha@Example.com", "password": "longenough1"}); assert r.status_code == 200, r.text
+    tok = r.json()["token"]; B = {"Authorization": "Bearer " + tok}
+    assert r.json()["user"] == {"name": "Asha Rao", "email": "asha@example.com"}
+    assert c.post("/v1/auth/signup", json={"name": "Asha", "email": "asha@example.com", "password": "longenough1"}).status_code == 409
+    assert c.get("/v1/auth/me", headers=B).json()["name"] == "Asha Rao"
+    assert c.get("/v1/datasets/demo/products", headers=B).status_code == 200          # a logged-in person can use the product
+    assert c.get("/v1/datasets/demo/products").status_code == 401                      # nobody else can
+    assert c.get("/v1/datasets/demo/products", headers={"Authorization": "Bearer nope"}).status_code == 401
+    assert c.get("/v1/datasets/demo/products", headers=H).status_code == 200            # the access key still works
+    assert c.post("/v1/auth/login", json={"email": "asha@example.com", "password": "wrongwrong"}).status_code == 401
+    r = c.post("/v1/auth/login", json={"email": " ASHA@example.com", "password": "longenough1"}); assert r.status_code == 200
+    assert c.post("/v1/auth/logout", headers=B).json()["ok"] and c.get("/v1/auth/me", headers=B).status_code == 401
+    ev = [a["event"] for a in c.get("/v1/audit", headers=H).json()]; assert {"account_created", "login"} <= set(ev)
+    from app import db
+    assert all("longenough1" not in u["pw"] for u in db.q("select pw from users"))      # only hashes are stored
+    assert all(s["token"] != tok for s in db.q("select token from sessions"))
+
+def test_login_lockout_after_five_wrong_tries():
+    c.post("/v1/auth/signup", json={"name": "Lock Test", "email": "lock@example.com", "password": "rightpass1"})
+    for _ in range(5): assert c.post("/v1/auth/login", json={"email": "lock@example.com", "password": "nopenope"}).status_code == 401
+    assert c.post("/v1/auth/login", json={"email": "lock@example.com", "password": "rightpass1"}).status_code == 429

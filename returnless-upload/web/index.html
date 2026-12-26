@@ -67,6 +67,7 @@ nav.tabs button:hover,nav.tabs button.on{color:var(--ink)}
     <span id="ind"></span>
     <button data-v="command">Command Center</button><button data-v="agents">Agent Team</button><button data-v="risk">Risk Simulator</button><button data-v="impact">Impact &amp; ROI</button><button data-v="trust">Trust</button><button data-v="activity">Activity</button>
   </nav>
+  <div class="acct" id="acct"></div>
 </div></header>
 
 <section class="wrap hero">
@@ -92,7 +93,22 @@ nav.tabs button:hover,nav.tabs button.on{color:var(--ink)}
 </section>
 
 <main class="wrap" id="main">
-<form class="keybar" id="keybar"><span id="keymsg"></span><input type="password" id="keyin" placeholder="Access key" aria-label="Access key" autocomplete="off"><button class="btn" type="submit">Connect</button></form>
+<div class="authbg" id="authbg" role="dialog" aria-modal="true" aria-labelledby="authT">
+ <form class="authcard" id="authf" novalidate>
+  <div class="authlogo"><b>↺</b>ReturnLess</div>
+  <h2 id="authT">Welcome back</h2>
+  <p class="mut authsub" id="authSub">Log in to run the live AI agents, upload your returns data and see team activity.</p>
+  <div class="authtabs" role="tablist"><button type="button" role="tab" data-m="login" class="on">Log in</button><button type="button" role="tab" data-m="signup">Sign up</button></div>
+  <label class="af" id="fName" hidden><span>Full name</span><input id="aName" autocomplete="name" maxlength="80" placeholder="Priya Sharma"></label>
+  <label class="af" id="fEmail"><span>Work email</span><input id="aEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@company.com"></label>
+  <label class="af" id="fPw"><span>Password</span><input id="aPw" type="password" autocomplete="current-password" maxlength="200" placeholder="At least 8 characters"></label>
+  <label class="af" id="fCode" hidden><span>Invite code</span><input id="aCode" maxlength="100" autocomplete="off"></label>
+  <label class="af" id="fKey" hidden><span>Access key</span><input id="keyin" type="password" autocomplete="off"></label>
+  <p class="aerr" id="aErr" role="alert"></p>
+  <button class="btn" type="submit" id="aGo">Log in</button>
+  <div class="alinks"><button type="button" id="aKeyT">Have an access key?</button><button type="button" id="aSkip">Explore without an account</button></div>
+ </form>
+</div>
 
 <!-- COMMAND CENTER -->
 <section class="view" id="v-command">
@@ -190,6 +206,20 @@ table.heat td:hover{transform:scale(1.12)}
 .ag.run{border-color:var(--a);animation:bob 1s ease-in-out infinite}
 #mapcard{overflow:visible}.mapbar{position:sticky;bottom:10px;z-index:5;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px;padding:12px 14px;border-radius:16px;background:#1b1d33;border:1px solid var(--b);box-shadow:0 10px 30px rgba(0,0,0,.5)}.mapbar span{flex:1;min-width:200px;font-size:14px}
 .dsbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:12px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);font-size:14px;scroll-margin-top:90px}.dsbar.real{border-color:#2EE6A6;background:rgba(46,230,166,.1)}.dsbar b{font-weight:600}
+.authbg{position:fixed;inset:0;z-index:100;display:none;place-items:center;padding:20px;background:rgba(5,6,14,.74);backdrop-filter:blur(10px)}.authbg.on{display:grid;animation:vin .35s cubic-bezier(.2,.8,.2,1)}
+.authcard{width:min(420px,100%);max-height:calc(100vh - 40px);overflow:auto;padding:30px 28px;border-radius:22px;background:#12142a;border:1px solid var(--line);box-shadow:0 30px 80px -20px rgba(124,92,255,.5);display:flex;flex-direction:column;gap:12px}
+.authlogo{display:flex;gap:8px;align-items:center;font:800 18px Sora}.authcard h2{margin:6px 0 0;font:700 24px Sora}.authsub{margin:0;font-size:14px;line-height:1.5}
+.authtabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:12px;background:var(--card);border:1px solid var(--line)}.authtabs[hidden]{display:none}
+.authtabs button{border:0;background:none;color:var(--mut);padding:9px;border-radius:9px;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer;transition:background .25s,color .25s}
+.authtabs button.on{background:linear-gradient(135deg,var(--a),var(--b));color:#fff}
+.af{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut)}.af[hidden]{display:none}
+.af input{padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#0b0d1d;color:var(--ink);font-size:15px;font-family:inherit}.af input:focus{outline:2px solid var(--a);border-color:transparent}
+.aerr{min-height:18px;margin:0;color:var(--red);font-size:13px}.authcard .btn:disabled{opacity:.6;cursor:wait}
+.alinks{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.alinks button{background:none;border:0;color:var(--mut);font-size:13px;font-family:inherit;cursor:pointer;text-decoration:underline;padding:0}.alinks button:hover{color:var(--ink)}
+.acct{display:flex;align-items:center;gap:8px;flex-shrink:0;font-size:14px}.acct:empty{display:none}
+.acct .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:linear-gradient(135deg,var(--a),var(--b));color:#fff}
+.acct button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 12px;font-size:13px;font-family:inherit;cursor:pointer}.acct button.pri{background:linear-gradient(135deg,var(--a),var(--b));border:0;color:#fff}
+@media(max-width:860px){.acct .nm{display:none}.top .bar:has(.acct:not(:empty)){flex-wrap:wrap;height:auto;padding:8px 0 4px;row-gap:4px}.top .bar:has(.acct:not(:empty)) .tabs{order:3;width:100%;margin-left:0}.acct{margin-left:auto}}
 .keybar{display:none;gap:10px;flex-wrap:wrap;align-items:center;margin:14px auto 0;padding:12px 16px;border-radius:14px;border:1px solid #FFB547;background:rgba(255,181,71,.12);font-size:14px}.keybar.on{display:flex}.keybar span{flex:1;min-width:220px}.keybar input{padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:#14162a;color:#fff;font:inherit}
 .kpis.fresh>*{animation:fresh 1.6s ease-out 2}@keyframes fresh{0%{box-shadow:0 0 0 0 rgba(46,230,166,.9)}100%{box-shadow:0 0 0 14px rgba(46,230,166,0)}}
 .ag.run::after{content:"";position:absolute;inset:-1px;border-radius:16px;border:2px solid var(--b);animation:agp 1s ease-in-out infinite alternate}@keyframes agp{from{opacity:.15}to{opacity:.9}}
@@ -348,11 +378,25 @@ const DEMO=SKUS.slice();recompute();
 
 
 /* ---------- backend connection ---------- */
-const API={on:false,base:(document.querySelector('meta[name="returnless-api"]')?.content||'').replace(/\/$/,''),key:sessionStorage.getItem('rl-key')||'',ds:'demo',health:null};
-async function api(path,body){const send=()=>fetch(API.base+path,{method:body?'POST':'GET',body:body instanceof FormData?body:body?JSON.stringify(body):undefined,headers:{...(body&&!(body instanceof FormData)?{'content-type':'application/json'}:{}),...(API.key?{'x-api-key':API.key}:{})}});
- let x=await send();if(x.status===401){const had=!!API.key;API.key='';sessionStorage.removeItem('rl-key');askKey(had);throw new Error(had?'That access key is not right.':'Access key needed.')}
+const API={on:false,base:(document.querySelector('meta[name="returnless-api"]')?.content||'').replace(/\/$/,''),key:sessionStorage.getItem('rl-key')||'',token:localStorage.getItem('rl-token')||'',user:JSON.parse(localStorage.getItem('rl-user')||'null'),skip:sessionStorage.getItem('rl-skip')==='1',ds:'demo',health:null};
+async function api(path,body){const send=()=>fetch(API.base+path,{method:body?'POST':'GET',body:body instanceof FormData?body:body?JSON.stringify(body):undefined,headers:{...(body&&!(body instanceof FormData)?{'content-type':'application/json'}:{}),...(API.token?{authorization:'Bearer '+API.token}:API.key?{'x-api-key':API.key}:{})}});
+ let x=await send();if(x.status===401){const had=!!(API.key||API.token),wasKey=!!API.key&&!API.token;forget();askKey(had,wasKey);throw new Error(had?(wasKey?'That access key is not right.':'Your login has ended. Please log in again.'):'Please log in.')}
  if(!x.ok){let d;try{d=(await x.json()).detail}catch(e){}throw new Error(typeof d==='string'?d:d?.message||'Server error '+x.status)}return x}
-function askKey(wrong){$('keymsg').textContent=wrong?'That access key is not right. Please check it and try again.':'Live AI and Activity are off. Enter the access key to turn them on. Without it, the page still works with rules only.';$('keybar').classList.add('on')}
+function forget(){API.key='';API.token='';API.user=null;sessionStorage.removeItem('rl-key');localStorage.removeItem('rl-token');localStorage.removeItem('rl-user')}
+function askKey(had,wasKey){renderAcct();if(!had&&API.skip)return;openAuth(wasKey?'key':'login',had?(wasKey?'That access key is not right. Please check it and try again.':'Your login has ended. Please log in again.'):'')}
+let AM='login';const AL={login:'Log in',signup:'Create account',key:'Connect'};
+function setMode(m){AM=m;document.querySelectorAll('.authtabs button').forEach(b=>{b.classList.toggle('on',b.dataset.m===m);b.setAttribute('aria-selected',b.dataset.m===m)});
+ document.querySelector('.authtabs').hidden=m==='key';$('fName').hidden=m!=='signup';$('fCode').hidden=!(m==='signup'&&API.health?.signup_code);$('fKey').hidden=m!=='key';$('fEmail').hidden=$('fPw').hidden=m==='key';
+ $('authT').textContent={login:'Welcome back',signup:'Create your account',key:'Use an access key'}[m];
+ $('authSub').textContent={login:'Log in to run the live AI agents, upload your returns data and see team activity.',signup:'Free to try. Your name is shown on the decisions you approve.',key:'Paste the access key you were given.'}[m];
+ $('aGo').textContent=AL[m];$('aPw').autocomplete=m==='signup'?'new-password':'current-password';$('aKeyT').textContent=m==='key'?'Log in with email instead':'Have an access key?';$('aErr').textContent=''}
+function openAuth(m,msg){setMode(m||'login');if(msg)$('aErr').textContent=msg;$('authbg').classList.add('on');setTimeout(()=>(m==='key'?$('keyin'):m==='signup'?$('aName'):$('aEmail')).focus(),60)}
+function closeAuth(){$('authbg').classList.remove('on')}
+function renderAcct(){const a=$('acct');a.textContent='';if(!API.health)return;
+ if(API.on&&API.user){const av=el('span','av',(API.user.name||'?').trim()[0].toUpperCase());av.title=API.user.email;const out=el('button','','Log out');out.onclick=logout;a.append(av,el('span','nm',API.user.name),out)}
+ else if(API.on&&API.key){const out=el('button','','Forget key');out.onclick=logout;a.append(el('span','nm','Access key in use'),out)}
+ else{const li=el('button','','Log in'),su=el('button','pri','Sign up');li.onclick=()=>openAuth('login');su.onclick=()=>openAuth('signup');a.append(li,su)}}
+async function logout(){if(API.token)try{await fetch(API.base+'/v1/auth/logout',{method:'POST',headers:{authorization:'Bearer '+API.token}})}catch(e){}forget();sessionStorage.removeItem('rl-skip');location.reload()}
 const apiJ=async(p,b)=>(await api(p,b)).json();
 /* ---------- tabs + routing ---------- */
 const VIEWS=['command','agents','risk','impact','trust','activity'],seen={};
@@ -435,7 +479,7 @@ async function runServer(){running=true;const s=sel,btn=$('run'),res=$('result')
    else if(e.type==='done')run=e;else if(e.type==='error')throw new Error(e.detail)};
   for(;;){const{done,value}=await rd.read();buf+=dc.decode(value||new Uint8Array(),{stream:!done});const L=buf.split('\n');buf=L.pop();L.filter(Boolean).forEach(l=>on(JSON.parse(l)));if(done)break}
   if(!run)throw new Error('The connection closed before the run finished.');
-  const who=el('input','who');who.placeholder='Your name (required)';who.setAttribute('aria-label','Your name');who.maxLength=80;
+  const who=el('input','who');who.placeholder='Your name (required)';who.value=API.user?.name||'';who.setAttribute('aria-label','Your name');who.maxLength=80;
   const{bc,ok,no,type}=briefCard(run.briefing,who);res.append(bc);bc.scrollIntoView({behavior:'smooth',block:'center'});
   const decide=async(d,ev)=>{const n=who.value.trim();if(n.length<2){toast('Type your name first: every decision needs a named person');who.focus();return}
    ok.disabled=no.disabled=true;try{const o=await apiJ('/v1/runs/'+run.run_id+'/decision',{decision:d,decided_by:n});who.disabled=true;
@@ -566,21 +610,38 @@ function confetti(x,y){if(reduce)return;const cv=$('fx'),c=cv.getContext('2d');c
 /* ---------- activity ---------- */
 function table(box,head,rows,empty){box.textContent='';if(!rows.length){box.append(el('p','mut',empty));return}const t=el('table','act-t'),h=el('tr');head.forEach(x=>h.append(el('th','',x)));t.append(h);rows.forEach(r=>{const tr=el('tr');r.forEach(x=>tr.append(el('td','',x)));t.append(tr)});box.append(t)}
 const when=s=>new Date(s*1000).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
-async function loadActivity(){if(!API.on){['a-runs','a-inbox','a-audit'].forEach(i=>{$(i).textContent='';$(i).append(el('p','mut',$('keybar').classList.contains('on')?'Enter the access key at the top of the page to see this.':'Start the ReturnLess server to see this.'))});return}
+async function loadActivity(){if(!API.on){['a-runs','a-inbox','a-audit'].forEach(i=>{$(i).textContent='';$(i).append(el('p','mut',API.health?'Log in (top right) to see this.':'Start the ReturnLess server to see this.'))});return}
  try{const[runs,inb,aud]=await Promise.all([apiJ('/v1/runs'),apiJ('/v1/inbox'),apiJ('/v1/audit?limit=30')]);
   table($('a-runs'),['When','Product','Agents','Status','Decided by','Delivery'],runs.map(r=>{const ai=Object.values(r.modes).filter(m=>m==='ai').length,d=r.decision;return[when(r.created),r.sku,ai+' AI, '+(5-ai)+' rules',{pending_approval:'Waiting for a person',approved:'Approved',changes_requested:'Changes requested'}[r.status]||r.status,d?d.decided_by:'—',!d?'—':d.webhook.sent?'Delivered':'Not sent: '+d.webhook.reason]}),'No agent runs yet. Open Agent Team and press Run.');
   const b=$('a-inbox');b.textContent='';if(!inb.length)b.append(el('p','mut','Empty. Approve a plan to send one.'));inb.slice(0,5).forEach(m=>{const d=el('div','draft');d.textContent=when(m.ts)+' · '+m.sku+' · approved by '+m.approved_by+'\n\n'+m.seller_message.subject+'\n'+m.seller_message.message+'\n\nNext steps:\n'+m.seller_message.next_steps.map(x=>'• '+x).join('\n');b.append(d)});
   table($('a-audit'),['When','Who','Event','Reference'],aud.map(a=>[when(a.ts),a.actor,a.event.replace(/_/g,' '),a.detail.run||a.detail.dataset||'']),'Nothing logged yet.')}catch(e){toast(e.message)}}
 async function connect(){if(self.claude?.use||(!API.base&&!location.protocol.startsWith('http')))return;
- let h;try{h=await(await fetch(API.base+'/healthz')).json()}catch(e){return}if(h?.service!=='returnless')return;
- try{API.health=h;const d=await apiJ('/v1/datasets/demo/products');API.on=true;$('keybar').classList.remove('on');$('keyin').value='';if(!MODE.real){SKUS=d.products;recompute();renderCommand();renderPick();document.querySelectorAll('#v-command .rv').forEach(e=>e.classList.add('in'));animCommand();dsBar('')}else if(MAP)await uploadServer();
+ let h;try{h=await(await fetch(API.base+'/healthz')).json()}catch(e){return}if(h?.service!=='returnless')return;API.health=h;renderAcct();
+ try{API.health=h;const d=await apiJ('/v1/datasets/demo/products');API.on=true;closeAuth();$('keyin').value='';renderAcct();if(!MODE.real){SKUS=d.products;recompute();renderCommand();renderPick();document.querySelectorAll('#v-command .rv').forEach(e=>e.classList.add('in'));animCommand();dsBar('')}else if(MAP)await uploadServer();
   const c=$('conn');c.textContent='Connected to ReturnLess server';c.className='chip ok';$('mode').textContent=h.ai_enabled?'Live AI · '+h.model:'Rules only: AI not set up on the server';
   $('t-up').textContent='Any CSV works. Personal-data columns are removed before upload.';
   $('t-data').textContent='Upload a returns CSV (one row per order line). Only the columns you match are sent to the ReturnLess server. It keeps per-product totals, never raw rows or customer IDs, and only those totals go to the AI.';
   $('t-map').textContent='AI sees column names and 3 example values per column (personal-data columns excluded).';
   delete seen.risk;delete seen.impact;show(location.hash.slice(1)||'command',false)}
- catch(e){API.on=false;if(!$('keybar').classList.contains('on'))toast('Could not connect: '+e.message)}}
-$('keybar').onsubmit=async e=>{e.preventDefault();const k=$('keyin').value.trim();if(!k)return;API.key=k;sessionStorage.setItem('rl-key',k);await connect();if(API.on)toast('Connected. Live AI and Activity are on.')};
+ catch(e){API.on=false;renderAcct();if(!$('authbg').classList.contains('on')&&!API.skip)toast('Could not connect: '+e.message)}}
+document.querySelectorAll('.authtabs button').forEach(b=>b.onclick=()=>{setMode(b.dataset.m);(b.dataset.m==='signup'?$('aName'):$('aEmail')).focus()});
+$('aKeyT').onclick=()=>{setMode(AM==='key'?'login':'key');(AM==='key'?$('keyin'):$('aEmail')).focus()};
+$('aSkip').onclick=()=>{API.skip=true;sessionStorage.setItem('rl-skip','1');closeAuth();renderAcct();toast('Exploring the demo with rules only. Log in at the top right for live AI.')};
+$('authbg').addEventListener('keydown',e=>{if(e.key==='Escape')$('aSkip').click()});
+$('authf').onsubmit=async e=>{e.preventDefault();const err=$('aErr'),go=$('aGo'),m=AM;err.textContent='';
+ if(m==='key'){const k=$('keyin').value.trim();if(!k){err.textContent='Please paste the access key.';return}forget();API.key=k;sessionStorage.setItem('rl-key',k);go.disabled=true;go.textContent='Connecting…';await connect();go.disabled=false;go.textContent=AL[m];if(API.on)toast('Connected. Live AI and Activity are on.');return}
+ const name=$('aName').value.trim(),email=$('aEmail').value.trim(),pw=$('aPw').value;
+ if(m==='signup'&&name.length<2){err.textContent='Please enter your full name.';$('aName').focus();return}
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)){err.textContent='Please enter a valid email address.';$('aEmail').focus();return}
+ if(!pw){err.textContent='Please enter your password.';$('aPw').focus();return}
+ if(m==='signup'&&pw.length<8){err.textContent='Please use at least 8 characters for the password.';$('aPw').focus();return}
+ go.disabled=true;go.textContent=m==='signup'?'Creating your account…':'Logging in…';
+ try{const body=m==='signup'?{name,email,password:pw,...(API.health?.signup_code?{invite_code:$('aCode').value.trim()}:{})}:{email,password:pw};
+  const x=await fetch(API.base+'/v1/auth/'+m,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const d=await x.json().catch(()=>({}));
+  if(!x.ok)throw new Error(typeof d.detail==='string'?d.detail:'Please check your details and try again.');
+  forget();API.token=d.token;API.user=d.user;localStorage.setItem('rl-token',d.token);localStorage.setItem('rl-user',JSON.stringify(d.user));$('aPw').value='';
+  await connect();if(API.on)toast((m==='signup'?'Welcome, ':'Welcome back, ')+d.user.name.split(' ')[0]+'! Live AI agents are on.')}
+ catch(e2){err.textContent=e2.message||'Could not reach the server. Please try again.'}finally{go.disabled=false;go.textContent=AL[m]}};
 dsBar('');show(location.hash.slice(1)||'command',false);connect();
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>

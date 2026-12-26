@@ -11,6 +11,8 @@ create table if not exists datasets(id text primary key, name text, created doub
 create table if not exists runs(id text primary key, dataset_id text, sku text, created double precision, status text, payload text, decision text);
 create table if not exists inbox(id {auto}, ts double precision, payload text);
 create table if not exists audit(id {auto}, ts double precision, actor text, event text, detail text);
+create table if not exists users(id text primary key, email text unique, name text, pw text, created double precision);
+create table if not exists sessions(token text primary key, user_id text, created double precision, expires double precision);
 """
 
 if PG:

@@ -15,10 +15,12 @@ Live agents use `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` from `backend/.env` if t
 ## Put it online (free, always on, data kept)
 | Piece | Free service | Setting |
 |---|---|---|
-| Page + API | Render web service (`render.yaml` + `Dockerfile`) | Render generates `API_KEY`; visitors type it in once |
+| Page + API | Render web service (`render.yaml` + `Dockerfile`) | Visitors sign up and log in; Render also generates an admin `API_KEY` |
 | Database | Neon Postgres (neon.tech) | `DATABASE_URL`: data survives restarts and redeploys |
 | Live agents | Google Gemini (aistudio.google.com) | `GEMINI_API_KEY`. Google may use free-tier content to improve its products, so use synthetic data only |
 | Stay awake | cron-job.org pings `https://<your-app>.onrender.com/healthz` every 10 minutes | Render's free plan sleeps after 15 idle minutes; the ping prevents that |
+
+Visitors **sign up / log in** with name, email and password (passwords stored only as salted scrypt hashes; sessions last 7 days; 5 wrong tries lock that email for 15 minutes). The `API_KEY` still works for admins and scripts. Set `SIGNUP_CODE` to make sign-up invite-only.
 
 `/healthz` shows `"database": "postgres"` and `"ai_provider": "gemini"` when everything is connected.
 

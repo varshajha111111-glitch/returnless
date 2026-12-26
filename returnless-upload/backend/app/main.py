@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import agents, db, engine
 
 app = FastAPI(title="ReturnLess API", version="0.1.0",
-              description="Returns intelligence for marketplaces. Rules compute, agents explain, humans approve. No personal data is stored.")
+              description="Returns intelligence for marketplaces. Rules compute, agents explain, humans approve. No shopper personal data is stored; tool users have accounts (name, email, hashed password).")
 API_KEY = os.getenv("API_KEY", "")
 WEBHOOK_URL = os.getenv("WEBHOOK_URL", ""); WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")
 # Demo mode: with no real customer system, approved plans go to a simulated seller inbox on this same server.
@@ -18,21 +18,103 @@ if DEMO_INBOX:
     WEBHOOK_URL = f"http://127.0.0.1:{os.getenv('PORT', '8000')}/demo/webhook"
     WEBHOOK_SECRET = WEBHOOK_SECRET or secrets.token_hex(16)
 if os.getenv("ALLOWED_ORIGINS"):   # only needed when the page is hosted on a different site
-    app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in os.environ["ALLOWED_ORIGINS"].split(",")], allow_methods=["GET", "POST"], allow_headers=["x-api-key", "content-type"])
+    app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in os.environ["ALLOWED_ORIGINS"].split(",")], allow_methods=["GET", "POST"], allow_headers=["x-api-key", "authorization", "content-type"])
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = Path(os.getenv("WEB_PAGE", ROOT.parent / "web" / "index.html"))
 db.x("insert or replace into datasets values(?,?,?,?,?)", ("demo", "Synthetic demo marketplace", time.time(), "[]", (ROOT / "sample" / "demo_products.json").read_text()))
 
 
-def auth(x_api_key: str = Header(default="")):
-    if API_KEY and not hmac.compare_digest(x_api_key, API_KEY):
-        raise HTTPException(401, "Missing or wrong X-API-Key header.")
-    return "api-key" if API_KEY else "local user"
+# ---------- accounts ----------
+# People sign up with name, email and password. Passwords are stored only as salted scrypt hashes; login tokens are
+# stored only as SHA-256 hashes, so a database leak reveals neither. The X-API-Key still works (admin and scripts).
+SESSION_DAYS = 7
+SIGNUP_CODE = os.getenv("SIGNUP_CODE", "")   # optional: if set, people need this code to create an account
+_fails: dict = {}
+
+
+def _pw_hash(pw: str, salt: bytes | None = None) -> str:
+    salt = salt or secrets.token_bytes(16)
+    return salt.hex() + "$" + hashlib.scrypt(pw.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32).hex()
+
+
+def _pw_ok(pw: str, stored: str) -> bool:
+    salt, _ = stored.split("$", 1)
+    return hmac.compare_digest(_pw_hash(pw, bytes.fromhex(salt)), stored)
+
+
+def _tok(t: str) -> str: return hashlib.sha256(t.encode()).hexdigest()
+
+
+def _new_session(user_id: str) -> str:
+    t = secrets.token_urlsafe(32); now = time.time()
+    db.x("insert into sessions values(?,?,?,?)", (_tok(t), user_id, now, now + SESSION_DAYS * 86400))
+    return t
+
+
+def _user_for(token: str):
+    r = db.q("select u.id, u.email, u.name from sessions s join users u on u.id = s.user_id where s.token=? and s.expires>?", (_tok(token), time.time()))
+    return r[0] if r else None
+
+
+def auth(x_api_key: str = Header(default=""), authorization: str = Header(default="")):
+    if authorization[:7].lower() == "bearer ":
+        u = _user_for(authorization[7:].strip())
+        if u: return u["email"]
+        raise HTTPException(401, "Your login has expired. Please log in again.")
+    if not API_KEY: return "local user"
+    if x_api_key and hmac.compare_digest(x_api_key, API_KEY): return "api-key"
+    raise HTTPException(401, "Please log in (or send the X-API-Key header).")
+
+
+EMAIL = r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$"
+class Signup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=2, max_length=80); email: str = Field(max_length=254, pattern=EMAIL)
+    password: str = Field(min_length=8, max_length=200); invite_code: Optional[str] = Field(default=None, max_length=100)
+class Login(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(max_length=254); password: str = Field(max_length=200)
+
+
+@app.post("/v1/auth/signup", summary="Create an account. Returns a login token.")
+def signup(b: Signup):
+    if SIGNUP_CODE and not hmac.compare_digest(b.invite_code or "", SIGNUP_CODE): raise HTTPException(403, "This sign-up needs an invite code.")
+    email, name = b.email.strip().lower(), b.name.strip()
+    if db.q("select id from users where email=?", (email,)): raise HTTPException(409, "An account with this email already exists. Please log in.")
+    uid = db.uid("usr")
+    db.x("insert into users values(?,?,?,?,?)", (uid, email, name, _pw_hash(b.password), time.time()))
+    db.audit(email, "account_created", {"user": uid})
+    return {"token": _new_session(uid), "user": {"name": name, "email": email}}
+
+
+@app.post("/v1/auth/login", summary="Log in with email and password. Returns a login token.")
+def login(b: Login):
+    email, now = b.email.strip().lower(), time.time()
+    recent = [t for t in _fails.get(email, []) if now - t < 900]
+    if len(recent) >= 5: raise HTTPException(429, "Too many wrong tries. Please wait 15 minutes and try again.")
+    r = db.q("select id, name, pw from users where email=?", (email,))
+    if not r or not _pw_ok(b.password, r[0]["pw"]):
+        _fails[email] = recent + [now]; raise HTTPException(401, "Email or password is not right.")
+    _fails.pop(email, None); db.audit(email, "login", {})
+    return {"token": _new_session(r[0]["id"]), "user": {"name": r[0]["name"], "email": email}}
+
+
+@app.get("/v1/auth/me")
+def me(authorization: str = Header(default="")):
+    u = _user_for(authorization[7:].strip()) if authorization[:7].lower() == "bearer " else None
+    if not u: raise HTTPException(401, "Not logged in.")
+    return {"name": u["name"], "email": u["email"]}
+
+
+@app.post("/v1/auth/logout")
+def logout(authorization: str = Header(default="")):
+    if authorization[:7].lower() == "bearer ": db.x("delete from sessions where token=?", (_tok(authorization[7:].strip()),))
+    return {"ok": True}
 
 
 @app.get("/healthz")
 def healthz(): return {"ok": True, "service": "returnless", "ai_enabled": bool(agents.provider()), "ai_provider": agents.provider(), "model": agents.model_name(),
-                       "auth": bool(API_KEY), "webhook": bool(WEBHOOK_URL), "simulated_inbox": DEMO_INBOX, "database": db.KIND}
+                       "auth": bool(API_KEY), "webhook": bool(WEBHOOK_URL), "simulated_inbox": DEMO_INBOX, "database": db.KIND, "accounts": True, "signup_code": bool(SIGNUP_CODE)}
 
 
 @app.get("/", include_in_schema=False)
