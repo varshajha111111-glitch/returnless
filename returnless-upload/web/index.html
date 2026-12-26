@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ReturnLess — Return Intelligence for Marketplaces</title>
-<meta name="claude:search" content="ReturnLess is an animated demo of a returns-intelligence command center for online fashion marketplaces. You explore synthetic marketplace data, send a problem product to a team of AI agents that diagnose it, try a checkout return-risk simulator and an ROI calculator, and read the ethics guardrails. You can also upload your own returns CSV, which is read in the browser. Dark, glowing dashboard style with micro-interactions.">
+<meta name="claude:search" content="ReturnLess is an animated demo of a returns-intelligence command center for online fashion marketplaces. You explore synthetic marketplace data, send a problem product to a team of AI agents that diagnose it, try a checkout return-risk simulator and an ROI calculator, and read the ethics guardrails. You can also upload your own returns CSV, which is read in the browser. Clean, light dashboard style.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%237C5CFF'/%3E%3Cpath d='M10 12h9a5 5 0 0 1 0 10h-7M10 12l4-4M10 12l4 4' stroke='white' stroke-width='2.5' fill='none'/%3E%3C/svg%3E"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#090A13;--card:rgba(255,255,255,.055);--card2:rgba(255,255,255,.09);--line:rgba(255,255,255,.12);--ink:#F4F5FB;--mut:#A3A9C2;--a:#7C5CFF;--b:#FF5C8A;--c:#2EE6A6;--d:#FFB547;--red:#FF6B6B;--r:18px;color-scheme:dark}
+:root{--bg:#F6F7FB;--card:#FFFFFF;--card2:#F2F4F8;--line:#E4E7EE;--ink:#141827;--mut:#5D6478;--a:#4F46E5;--b:#DB2777;--c:#059669;--d:#B45309;--red:#DC2626;--r:14px;--sh:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);color-scheme:light}
 *{box-sizing:border-box;margin:0}
 html{scroll-behavior:smooth}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
@@ -103,10 +103,10 @@ nav.tabs button:hover,nav.tabs button.on{color:var(--ink)}
   <label class="af" id="fEmail"><span>Work email</span><input id="aEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@company.com"></label>
   <label class="af" id="fPw"><span>Password</span><input id="aPw" type="password" autocomplete="current-password" maxlength="200" placeholder="At least 8 characters"></label>
   <label class="af" id="fCode" hidden><span>Invite code</span><input id="aCode" maxlength="100" autocomplete="off"></label>
-  <label class="af" id="fKey" hidden><span>Access key</span><input id="keyin" type="password" autocomplete="off"></label>
+  <input id="keyin" type="hidden">
   <p class="aerr" id="aErr" role="alert"></p>
   <button class="btn" type="submit" id="aGo">Log in</button>
-  <div class="alinks"><button type="button" id="aKeyT">Have an access key?</button><button type="button" id="aSkip">Explore without an account</button></div>
+  <div class="alinks"><button type="button" id="aSkip">Explore without an account</button></div>
  </form>
 </div>
 
@@ -159,7 +159,7 @@ table.heat td:hover{transform:scale(1.12)}
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><div><h3>Use your own data</h3><p class="mut" id="t-data" style="font-size:14px;max-width:640px">Upload a returns CSV (one row per order line). It is read <b>in your browser</b> and never uploaded. Only per-product totals go to the AI, never customer IDs or raw rows.</p></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px"><label class="btn" style="display:inline-block">Upload CSV<input type="file" id="csvf" accept=".csv,text/csv" hidden></label><button class="btn ghost" id="dSample">Try a sample CSV</button><button class="btn ghost" id="dTpl">Copy template</button><button class="btn ghost" id="dReset">Demo data</button></div></div>
     <ul id="dnotes" class="mut" style="font-size:13px;padding-left:18px;margin-top:10px"><li>Needed: <b>sku</b> + <b>returned</b> (or status). Better with: category, seller, price, return_reason, payment, customer_id, days_to_return.</li></ul></div>
-  <div class="card" id="mapcard" style="display:none;margin-bottom:14px;border-color:rgba(124,92,255,.5)">
+  <div class="card" id="mapcard" style="display:none;margin-bottom:14px;border-color:var(--a)">
     <h3>Step 3 · Check how your columns match</h3>
     <p class="mut" style="font-size:14px;margin:4px 0 12px">Fields marked * are required. Personal-data columns are locked and never read. If something is wrong, pick the right column from the list.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px"><button class="btn ghost" id="mapAI">✨ Suggest with AI</button><span class="mut" id="t-map" style="font-size:12px">AI sees column names and 3 example values per column (personal-data columns excluded). Works inside Claude.</span></div>
@@ -215,7 +215,7 @@ table.heat td:hover{transform:scale(1.12)}
 .af{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut)}.af[hidden]{display:none}
 .af input{padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#0b0d1d;color:var(--ink);font-size:15px;font-family:inherit}.af input:focus{outline:2px solid var(--a);border-color:transparent}
 .aerr{min-height:18px;margin:0;color:var(--red);font-size:13px}.authcard .btn:disabled{opacity:.6;cursor:wait}
-.alinks{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.alinks button{background:none;border:0;color:var(--mut);font-size:13px;font-family:inherit;cursor:pointer;text-decoration:underline;padding:0}.alinks button:hover{color:var(--ink)}
+.alinks{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}.alinks button{background:none;border:0;color:var(--mut);font-size:13px;font-family:inherit;cursor:pointer;text-decoration:underline;padding:0}.alinks button:hover{color:var(--ink)}
 .acct{display:flex;align-items:center;gap:8px;flex-shrink:0;font-size:14px}.acct:empty{display:none}
 .acct .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:linear-gradient(135deg,var(--a),var(--b));color:#fff}
 .acct button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 12px;font-size:13px;font-family:inherit;cursor:pointer}.acct button.pri{background:linear-gradient(135deg,var(--a),var(--b));border:0;color:#fff}
@@ -286,7 +286,7 @@ select option{background:#14162a}
       <div class="fld"><label>Payment</label><div class="seg" id="r-pay"><button data-v="0" class="on">Prepaid</button><button data-v="1">Cash on delivery</button></div></div>
     </div>
     <div class="card tilt" id="rcard">
-      <svg class="gauge" viewBox="0 0 200 118"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="16" stroke-linecap="round"/><path class="v" id="gv" d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#2EE6A6" stroke-width="16" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3"/></svg>
+      <svg class="gauge" viewBox="0 0 200 118"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#E4E7EE" stroke-width="16" stroke-linecap="round"/><path class="v" id="gv" d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#059669" stroke-width="16" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3"/></svg>
       <div class="pct" id="rp">0%</div><p class="mut" style="text-align:center;font-size:14px">estimated chance this order is returned</p>
       <h3 style="font-size:16px;margin-top:18px">Why (largest drivers first)</h3><div id="ctrb"></div>
       <div class="act" id="ract"></div>
@@ -354,6 +354,52 @@ select option{background:#14162a}
 <footer class="wrap mut" style="padding:20px 20px 60px;font-size:13px">ReturnLess · capstone prototype · synthetic data only · context figures: Unicommerce via ClickPost; GS1 India.</footer>
 <div class="toast" id="toast"></div>
 
+<style id="calm">
+/* Calm, light theme: no glowing backdrop, cursor glow, tilt, ripples or confetti. */
+.aurora,#glow,#fx,.rip,.tilt::before{display:none!important}
+body{background:var(--bg)}
+header.top{background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line)}
+.logo b{background:var(--a);color:#fff;animation:none;border-radius:8px}
+nav.tabs button{color:var(--mut)}nav.tabs button:hover,nav.tabs button.on{color:var(--ink)}
+#ind{background:var(--card2);border-color:transparent}
+.btn{background:var(--a);box-shadow:none;border-radius:10px;padding:11px 18px}
+.btn:hover{transform:none;background:#4338CA;box-shadow:none}.btn:active{transform:none}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid #D0D5DD}.btn.ghost:hover{background:var(--card2)}
+.card{background:var(--card);border:1px solid var(--line);box-shadow:var(--sh);backdrop-filter:none}
+.tilt,.rv.in.tilt{transform:none!important}.tilt:hover{border-color:#CDD2DC}
+.rv{transform:translateY(8px);transition:opacity .45s,transform .45s}
+.chip{background:var(--card2);border-color:var(--line);color:var(--ink)}
+.chip.warn{color:var(--d);border-color:#F5D9A8;background:#FFF8EB}.chip.ok{color:var(--c);border-color:#A7E3CB;background:#ECFDF5}
+.toast{background:#1F2433;color:#fff;border-color:#1F2433;box-shadow:0 8px 24px rgba(16,24,40,.18)}
+.grad{color:var(--a);text-shadow:none;animation:none}
+.hero h1{font-weight:700;letter-spacing:-.03em}
+.badge{background:#FFF8EB;border-color:#F5D9A8}
+.srow .t i{background:var(--a)}
+.stp.on{background:#EEF0FF;box-shadow:none}.stp.on b{background:var(--a);color:#fff;animation:none}.stp.done b{color:#fff}
+.mrow{background:var(--card2)}
+.pk:hover{transform:none;border-color:#CDD2DC}.pk.on{background:#EEF0FF;box-shadow:none}
+.orch.run{box-shadow:0 0 0 3px rgba(79,70,229,.15)}
+.mapbar{background:#fff;border-color:var(--a);box-shadow:0 8px 24px rgba(16,24,40,.12)}
+.dsbar{background:#fff;border-color:var(--line)}.dsbar.real{border-color:#A7E3CB;background:#ECFDF5}
+.ag.done{border-color:#A7E3CB;background:#F3FCF8}.ag.fb{border-color:#F5D9A8}
+.draft{background:var(--card2)}
+.brief{border-color:#C7C9F7;background:#F5F5FF}
+select option{background:#fff;color:var(--ink)}
+select,input,textarea{background:#fff;color:var(--ink);border-color:#D0D5DD}
+.seg button.on{background:#EEF0FF;border-color:var(--a);color:var(--a)}
+.act{border-color:#A7E3CB;background:#ECFDF5}
+.trio .card.base{background:#F5F5FF}.hold .arm.t{background:#ECFDF5}
+table.heat td:hover{transform:none}
+input[type=range]{accent-color:var(--a)}
+/* login window */
+.authbg{background:rgba(17,24,39,.45);backdrop-filter:blur(4px)}
+.authcard{background:#fff;border-color:var(--line);box-shadow:0 24px 48px -12px rgba(16,24,40,.25)}
+.authlogo b{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--a);color:#fff;font-size:14px}
+.authtabs{background:var(--card2);border-color:var(--line)}.authtabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.12)}
+.af input{background:#fff;border-color:#D0D5DD;color:var(--ink)}.af input:focus{outline:3px solid rgba(79,70,229,.18);border-color:var(--a)}
+.acct .av{background:#EEF0FF;color:var(--a)}
+.acct button{background:#fff;border-color:#D0D5DD}.acct button.pri{background:var(--a);color:#fff}
+</style>
 <script>
 /* ---------- helpers ---------- */
 const $=i=>document.getElementById(i);
@@ -368,7 +414,7 @@ function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t
 const Rn=rng(20261219),rr=(a,b)=>a+(b-a)*Rn();
 const CATS=[{k:'Kurtas',b:.19,p:899,n:['Block-Print Cotton Kurta','Straight Linen Kurta','Chikankari Kurta']},{k:'Jeans',b:.17,p:1499,n:['High-Rise Straight Jeans','Slim Stretch Jeans','Wide-Leg Jeans']},{k:'Dresses',b:.26,p:1299,n:['Floral Wrap Dress','A-Line Midi Dress','Smocked Maxi Dress']},{k:'Sneakers',b:.15,p:1999,n:['Chunky White Sneakers','Canvas Low-Tops','Runner Sneakers']},{k:'T-shirts',b:.14,p:599,n:['Oversized Graphic Tee','Ribbed Crop Tee','Henley Tee']},{k:'Ethnic sets',b:.24,p:2199,n:['Anarkali Set','Palazzo Kurta Set','Sharara Set']}];
 const SN=['Lotus Loom','Kala Threads','Urban Pehnava','Nila Knits','Denim Dhaba','Sole Sutra','Raga Wear','Zari House','Bombay Basics','Chai & Cotton','Indigo Atelier','Meher Weaves','Tarang Tees','Fitwala','Rangrez Co','Saanjh Studio','Kapda Kraft','Mirch Masala Wear','Veda Vastra','Pixel Pret'];
-const RS=[{k:'size',l:'Size / fit',c:'#7C5CFF'},{k:'shown',l:'Not as shown',c:'#FF5C8A'},{k:'qual',l:'Quality',c:'#FFB547'},{k:'wrong',l:'Wrong item',c:'#4DB8FF'},{k:'mind',l:'Changed mind',c:'#6E7595'},{k:'abuse',l:'Abuse signal',c:'#2EE6A6'}];
+const RS=[{k:'size',l:'Size / fit',c:'#4F46E5'},{k:'shown',l:'Not as shown',c:'#DB2777'},{k:'qual',l:'Quality',c:'#D97706'},{k:'wrong',l:'Wrong item',c:'#0284C7'},{k:'mind',l:'Changed mind',c:'#94A3B8'},{k:'abuse',l:'Abuse signal',c:'#059669'}];
 let SKUS=[];
 SN.forEach((s,si)=>{const bias=Rn()<.25?rr(.1,.5):0;for(let j=0;j<6;j++){const ct=CATS[Math.floor(Rn()*CATS.length)];const sizeErr=Rn()<.16+bias*.4?rr(.4,1):rr(0,.25),img=Rn()<.14+bias*.4?rr(.4,1):rr(0,.2),q=Rn()<.1+bias*.4?rr(.4,1):rr(0,.2),ab=Rn()<.12?rr(.4,1):rr(0,.25);const orders=Math.round(rr(160,1500));const rate=Math.min(.6,Math.max(.05,ct.b+.13*sizeErr+.07*img+.05*q+.035*ab+rr(-.03,.03)));const returns=Math.round(orders*rate);const w={size:.22+1.3*sizeErr,shown:.12+1.0*img,qual:.1+.9*q,wrong:.04+.05*Rn(),mind:.3,abuse:.04+.9*ab};const tw=Object.values(w).reduce((a,b)=>a+b,0);const sh={};for(const k in w)sh[k]=w[k]/tw;const price=Math.round(ct.p*rr(.8,1.25)/10)*10;const idn=ct.k.slice(0,3).toUpperCase()+'-'+String(100+si*6+j).padStart(4,'0');SKUS.push({id:idn,name:ct.n[Math.floor(Rn()*3)],cat:ct.k,bench:ct.b,seller:s,price,orders,returns,rate,sh,cod:Math.min(.8,rr(.18,.45)+ab*.3),brk:Math.min(.5,rr(.05,.18)+sizeErr*.15),rep:Math.min(.5,rr(.05,.14)+ab*.3),late:Math.min(.6,rr(.08,.18)+ab*.3),devCm:+(.4+sizeErr*4.6).toFixed(1),runsSmall:Math.round(sizeErr*72+rr(2,10)),colorRep:Math.min(Math.round(img*66+rr(1,8)),Math.round(sh.shown*85))})}});
 const RUPEE=s=>250+.12*s.price;let T,fixShare;function recompute(){SKUS.forEach(s=>{s.excess=Math.max(0,(s.rate-s.bench)*s.orders)*RUPEE(s);s.cost=s.returns*RUPEE(s)});T={orders:0,returns:0,cost:0,excess:0,fix:0,ab:0};SKUS.forEach(s=>{T.orders+=s.orders;T.returns+=s.returns;T.cost+=s.cost;T.excess+=s.excess;T.fix+=s.excess*(s.sh.size+s.sh.shown+s.sh.qual);T.ab+=s.returns*s.sh.abuse});fixShare=Math.min(.92,T.fix/Math.max(1,T.excess))}
@@ -378,7 +424,7 @@ const DEMO=SKUS.slice();recompute();
 
 
 /* ---------- backend connection ---------- */
-const API={on:false,base:(document.querySelector('meta[name="returnless-api"]')?.content||'').replace(/\/$/,''),key:sessionStorage.getItem('rl-key')||'',token:localStorage.getItem('rl-token')||'',user:JSON.parse(localStorage.getItem('rl-user')||'null'),skip:sessionStorage.getItem('rl-skip')==='1',ds:'demo',health:null};
+const API={on:false,base:(document.querySelector('meta[name="returnless-api"]')?.content||'').replace(/\/$/,''),key:(sessionStorage.removeItem('rl-key'),''),token:localStorage.getItem('rl-token')||'',user:JSON.parse(localStorage.getItem('rl-user')||'null'),skip:sessionStorage.getItem('rl-skip')==='1',ds:'demo',health:null};
 async function api(path,body){const send=()=>fetch(API.base+path,{method:body?'POST':'GET',body:body instanceof FormData?body:body?JSON.stringify(body):undefined,headers:{...(body&&!(body instanceof FormData)?{'content-type':'application/json'}:{}),...(API.token?{authorization:'Bearer '+API.token}:API.key?{'x-api-key':API.key}:{})}});
  let x=await send();if(x.status===401){const had=!!(API.key||API.token),wasKey=!!API.key&&!API.token;forget();askKey(had,wasKey);throw new Error(had?(wasKey?'That access key is not right.':'Your login has ended. Please log in again.'):'Please log in.')}
  if(!x.ok){let d;try{d=(await x.json()).detail}catch(e){}throw new Error(typeof d==='string'?d:d?.message||'Server error '+x.status)}return x}
@@ -386,15 +432,15 @@ function forget(){API.key='';API.token='';API.user=null;sessionStorage.removeIte
 function askKey(had,wasKey){renderAcct();if(!had&&API.skip)return;openAuth(wasKey?'key':'login',had?(wasKey?'That access key is not right. Please check it and try again.':'Your login has ended. Please log in again.'):'')}
 let AM='login';const AL={login:'Log in',signup:'Create account',key:'Connect'};
 function setMode(m){AM=m;document.querySelectorAll('.authtabs button').forEach(b=>{b.classList.toggle('on',b.dataset.m===m);b.setAttribute('aria-selected',b.dataset.m===m)});
- document.querySelector('.authtabs').hidden=m==='key';$('fName').hidden=m!=='signup';$('fCode').hidden=!(m==='signup'&&API.health?.signup_code);$('fKey').hidden=m!=='key';$('fEmail').hidden=$('fPw').hidden=m==='key';
+ document.querySelector('.authtabs').hidden=m==='key';$('fName').hidden=m!=='signup';$('fCode').hidden=!(m==='signup'&&API.health?.signup_code);$('fEmail').hidden=$('fPw').hidden=m==='key';
  $('authT').textContent={login:'Welcome back',signup:'Create your account',key:'Use an access key'}[m];
  $('authSub').textContent={login:'Log in to run the live AI agents, upload your returns data and see team activity.',signup:'Free to try. Your name is shown on the decisions you approve.',key:'Paste the access key you were given.'}[m];
- $('aGo').textContent=AL[m];$('aPw').autocomplete=m==='signup'?'new-password':'current-password';$('aKeyT').textContent=m==='key'?'Log in with email instead':'Have an access key?';$('aErr').textContent=''}
+ $('aGo').textContent=AL[m];$('aPw').autocomplete=m==='signup'?'new-password':'current-password';$('aErr').textContent=''}
 function openAuth(m,msg){setMode(m||'login');if(msg)$('aErr').textContent=msg;$('authbg').classList.add('on');setTimeout(()=>(m==='key'?$('keyin'):m==='signup'?$('aName'):$('aEmail')).focus(),60)}
 function closeAuth(){$('authbg').classList.remove('on')}
 function renderAcct(){const a=$('acct');a.textContent='';if(!API.health)return;
  if(API.on&&API.user){const av=el('span','av',(API.user.name||'?').trim()[0].toUpperCase());av.title=API.user.email;const out=el('button','','Log out');out.onclick=logout;a.append(av,el('span','nm',API.user.name),out)}
- else if(API.on&&API.key){const out=el('button','','Forget key');out.onclick=logout;a.append(el('span','nm','Access key in use'),out)}
+
  else{const li=el('button','','Log in'),su=el('button','pri','Sign up');li.onclick=()=>openAuth('login');su.onclick=()=>openAuth('signup');a.append(li,su)}}
 async function logout(){if(API.token)try{await fetch(API.base+'/v1/auth/logout',{method:'POST',headers:{authorization:'Bearer '+API.token}})}catch(e){}forget();sessionStorage.removeItem('rl-skip');location.reload()}
 const apiJ=async(p,b)=>(await api(p,b)).json();
@@ -433,7 +479,7 @@ CASES.forEach((s,i)=>{const c=el('div','card case tilt rv');const l=el('div');l.
 
 
 
-function animCommand(){document.querySelectorAll('.kpi .n').forEach((n,i)=>countUp(n,+n.dataset.to,kp[i][2]));setTimeout(()=>{document.querySelectorAll('#mix i,#sellers i').forEach(i=>i.style.width=i.dataset.w+'%');document.querySelectorAll('table.heat td').forEach(d=>{const v=+d.dataset.v;d.style.background=`rgba(124,92,255,${Math.min(.85,v*2.2)})`})},150)}
+function animCommand(){document.querySelectorAll('.kpi .n').forEach((n,i)=>countUp(n,+n.dataset.to,kp[i][2]));setTimeout(()=>{document.querySelectorAll('#mix i,#sellers i').forEach(i=>i.style.width=i.dataset.w+'%');document.querySelectorAll('table.heat td').forEach(d=>{const v=+d.dataset.v;const al=Math.min(.92,.06+v*2.6);d.style.background=`rgba(79,70,229,${al})`;d.style.color=al>.6?'#fff':'var(--ink)'})},150)}
 /* ---------- agents ---------- */
 const AG=[{k:'reason',i:'🔎',n:'Return-Reason',s:'why it returns'},{k:'listing',i:'🖼️',n:'Listing Auditor',s:'page vs reality'},{k:'fit',i:'📏',n:'Fit Advisor',s:'size nudges'},{k:'abuse',i:'🛡️',n:'Abuse Signals',s:'for human review'},{k:'coach',i:'🤝',n:'Seller Coach',s:'draft message'}];
 $('agents').append(...AG.map(a=>{const d=el('div','ag');d.id='ag-'+a.k;d.innerHTML='<span class="ic"></span><b></b><small></small>';d.children[0].textContent=a.i;d.children[1].textContent=a.n;d.children[2].textContent=a.s;return d}));
@@ -518,8 +564,8 @@ function calcRisk(){const c=CATS.find(x=>x.k===$('r-cat').value)||CATS[0],gap=+$
  let a;const p=sg(z);if(p<.3)a='✅ Low risk — no friction added. Let the customer buy.';else if(gap!==0&&acc<85)a='📏 Show a fit nudge: “Your pick differs from your usual size. Check the size chart.” Keep free exchange. (Do not block the order.)';else if(br)a='💬 Offer a quick size-help chat and a free exchange instead of buying several sizes.';else if(cod)a='💳 Offer a small prepaid discount. Cash on delivery stays available.';else a='📏 Show size guidance and clearer photos before checkout.';
  drawRisk(p,f.slice(1),a)}
 function drawRisk(p,f,a){countUp($('rp'),p,v=>pc(v),700);
- const gv=$('gv');gv.style.strokeDashoffset=251.3*(1-p);gv.style.stroke=p<.25?'#2EE6A6':p<.45?'#FFB547':'#FF5C8A';
- const cb=$('ctrb');cb.textContent='';f.slice().sort((a,b)=>b[1]-a[1]).forEach(x=>{const r=el('div','ctrb');r.append(el('span','',x[0]));const t=el('div','t'),i=el('i');i.style.left='0';i.style.width=Math.min(100,x[1]/2*100)+'%';i.style.background='linear-gradient(90deg,#7C5CFF,#FF5C8A)';t.append(i);r.append(t,el('b','','+'+x[1].toFixed(2)));cb.append(r)});
+ const gv=$('gv');gv.style.strokeDashoffset=251.3*(1-p);gv.style.stroke=p<.25?'#059669':p<.45?'#D97706':'#DC2626';
+ const cb=$('ctrb');cb.textContent='';f.slice().sort((a,b)=>b[1]-a[1]).forEach(x=>{const r=el('div','ctrb');r.append(el('span','',x[0]));const t=el('div','t'),i=el('i');i.style.left='0';i.style.width=Math.min(100,x[1]/2*100)+'%';i.style.background='#4F46E5';t.append(i);r.append(t,el('b','','+'+x[1].toFixed(2)));cb.append(r)});
  $('ract').textContent=a}
 /* ---------- impact ---------- */
 let impN=0,impT;
@@ -625,7 +671,6 @@ async function connect(){if(self.claude?.use||(!API.base&&!location.protocol.sta
   delete seen.risk;delete seen.impact;show(location.hash.slice(1)||'command',false)}
  catch(e){API.on=false;renderAcct();if(!$('authbg').classList.contains('on')&&!API.skip)toast('Could not connect: '+e.message)}}
 document.querySelectorAll('.authtabs button').forEach(b=>b.onclick=()=>{setMode(b.dataset.m);(b.dataset.m==='signup'?$('aName'):$('aEmail')).focus()});
-$('aKeyT').onclick=()=>{setMode(AM==='key'?'login':'key');(AM==='key'?$('keyin'):$('aEmail')).focus()};
 $('aSkip').onclick=()=>{API.skip=true;sessionStorage.setItem('rl-skip','1');closeAuth();renderAcct();toast('Exploring the demo with rules only. Log in at the top right for live AI.')};
 $('authbg').addEventListener('keydown',e=>{if(e.key==='Escape')$('aSkip').click()});
 $('authf').onsubmit=async e=>{e.preventDefault();const err=$('aErr'),go=$('aGo'),m=AM;err.textContent='';
