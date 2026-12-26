@@ -16,11 +16,11 @@ def test_end_to_end():
     s = c.get(f"/v1/datasets/{did}/summary", headers=H).json(); assert 0.1 < s["return_rate"] < 0.4 and s["cases"]
     sku = s["cases"][0]["sku"]
     run = c.post(f"/v1/datasets/{did}/cases/{sku}/runs", json={}, headers=H).json()
-    assert run["status"] == "pending_approval" and set(run["outputs"]) == {"reason", "listing", "fit", "abuse", "coach"}
+    assert set(run["outputs"]) == {"reason", "listing", "fit", "abuse", "coach"} and run["briefing"]["next_step"]
     assert all(m == "rules" for m in run["modes"].values())
-    assert c.post(f"/v1/runs/{run['run_id']}/decision", json={"decision": "approve", "decided_by": "Priya"}, headers=H).json()["status"] == "approved"
-    assert c.post(f"/v1/runs/{run['run_id']}/decision", json={"decision": "approve", "decided_by": "Priya"}, headers=H).status_code == 409
-    ev = [a["event"] for a in c.get("/v1/audit", headers=H).json()]; assert {"dataset_created", "run_created", "decision_approve"} <= set(ev)
+    assert c.post(f"/v1/runs/{run['run_id']}/decision", json={"decision": "approve", "decided_by": "Priya"}, headers=H).status_code in (404, 405)   # no approval step
+    assert "suggestions_only" in [g["check"] for g in run["guardrail_log"]]
+    ev = [a["event"] for a in c.get("/v1/audit", headers=H).json()]; assert {"dataset_created", "run_created"} <= set(ev)
 
 def test_messy_headers_need_mapping_then_ok():
     csv_ = "Item Code,Order State,Cat\n" + "".join(f"S{i%2},{'RTO_RETURNED' if i%4==0 else 'DELIVERED'},Jeans\n" for i in range(80))
@@ -46,7 +46,7 @@ def test_llm_path_lint_validation_and_fallback(monkeypatch):
     async def fake(prompt):
         if "Seller Coach" in prompt: return '```json\n{"subject":"s","message":"You cheat buyers","next_steps":["a","b","c"]}\n```'
         if "Fit Advisor" in prompt: return "not json at all"   # -> fallback
-        if "Orchestrator" in prompt: return '{"briefing":"b fraud","decision":"d"}'
+        if "Orchestrator" in prompt: return '{"briefing":"b fraud","next_step":"d"}'
         return '{"headline":"h"}'
     monkeypatch.setattr(agents, "llm_call", fake)
     s = {"id": "X", "name": "N", "cat": "Jeans", "seller": "S", "price": 999, "orders": 100, "returns": 40, "rate": .4, "bench": .17, "excess": 1e4,
@@ -54,20 +54,6 @@ def test_llm_path_lint_validation_and_fallback(monkeypatch):
     r = asyncio.run(agents.run_agents(s, True)); os.environ.pop("ANTHROPIC_API_KEY")
     assert r["modes"]["coach"] == "ai" and r["modes"]["fit"] == "rules"
     assert "cheat" not in json.dumps(r) and "fraud" not in json.dumps(r) and "review-signal" in json.dumps(r)
-
-def test_webhook_only_on_approval(monkeypatch):
-    sent = []
-    class R: status_code = 200
-    class FakeClient:
-        def __init__(self, **k): pass
-        async def __aenter__(self): return self
-        async def __aexit__(self, *a): pass
-        async def post(self, url, content, headers): sent.append((url, headers["x-returnless-signature"])); return R()
-    monkeypatch.setattr(main, "WEBHOOK_URL", "http://example.test/hook"); monkeypatch.setattr(main, "WEBHOOK_SECRET", "s"); monkeypatch.setattr(main.httpx, "AsyncClient", FakeClient)
-    did = upload(SAMPLE).json()["dataset_id"]; sku = c.get(f"/v1/datasets/{did}/summary", headers=H).json()["cases"][0]["sku"]
-    a = c.post(f"/v1/datasets/{did}/cases/{sku}/runs", json={}, headers=H).json()["run_id"]; b = c.post(f"/v1/datasets/{did}/cases/{sku}/runs", json={}, headers=H).json()["run_id"]
-    assert c.post(f"/v1/runs/{a}/decision", json={"decision": "request_changes", "decided_by": "Priya"}, headers=H).json()["webhook"]["sent"] is False and not sent
-    assert c.post(f"/v1/runs/{b}/decision", json={"decision": "approve", "decided_by": "Priya"}, headers=H).json()["webhook"]["sent"] is True and len(sent) == 1
 
 def test_page_and_demo_dataset():
     assert "ReturnLess" in c.get("/").text and c.get("/healthz").json()["service"] == "returnless"
@@ -79,7 +65,7 @@ def test_stream_run_sends_each_agent_then_saved_run():
     ev = [json.loads(l) for l in c.post(f"/v1/datasets/demo/cases/{p}/runs/stream", json={}, headers=H).text.splitlines()]
     assert ev[-1]["type"] == "done"
     assert {e["agent"] for e in ev if e["type"] == "agent"} == set(agents.AGENTS)
-    assert c.get(f"/v1/runs/{ev[-1]['run_id']}", headers=H).json()["status"] == "pending_approval"
+    assert c.get(f"/v1/runs/{ev[-1]['run_id']}", headers=H).json()["case"]["sku"] == p
     assert c.get("/v1/runs", headers=H).json()[0]["run_id"] == ev[-1]["run_id"]
 
 def test_mapping_by_position_and_bad_returned_values():
@@ -88,12 +74,12 @@ def test_mapping_by_position_and_bad_returned_values():
     assert upload(body, mapping=json.dumps({"sku": 0, "ret": 1}), returned_values="oops").status_code == 422
 
 def test_numbers_not_in_data_are_flagged_and_seller_is_pseudonymised():
-    s = next(x for x in main.load("demo")[1])
+    s = next(x for x in main.load("demo", "api-key")[1])
     assert agents.unverified_percentages({"headline": "97.3% of buyers agree"}, s) == [97.3]
     assert agents.unverified_percentages({"headline": f"{s['rate']*100:.1f}% returned"}, s) == []
     assert s["seller"] not in json.dumps(agents.facts(s)); assert agents.restore_name("Hi " + agents.pseudo(s["seller"]), s) == "Hi " + s["seller"]
 
-def test_demo_webhook_needs_signature(): assert c.post("/demo/webhook", json={"x": 1}).status_code == 401
+def test_no_inbox_or_webhook(): assert c.post("/demo/webhook", json={"x": 1}).status_code in (404, 405) and c.get("/v1/inbox", headers=H).status_code == 404
 
 def test_gemini_moves_to_next_model_when_busy(monkeypatch):
     import asyncio, httpx
@@ -128,3 +114,52 @@ def test_login_lockout_after_five_wrong_tries():
     c.post("/v1/auth/signup", json={"name": "Lock Test", "email": "lock@example.com", "password": "rightpass1"})
     for _ in range(5): assert c.post("/v1/auth/login", json={"email": "lock@example.com", "password": "nopenope"}).status_code == 401
     assert c.post("/v1/auth/login", json={"email": "lock@example.com", "password": "rightpass1"}).status_code == 429
+
+def _user(name, email):
+    r = c.post("/v1/auth/signup", json={"name": name, "email": email, "password": "password123"}); assert r.status_code == 200, r.text
+    return {"Authorization": "Bearer " + r.json()["token"]}
+
+def test_workspaces_are_private_and_datasets_are_saved():
+    a, b = _user("Anu Das", "anu@example.com"), _user("Ben Roy", "ben@example.com")
+    assert [d["id"] for d in c.get("/v1/datasets", headers=a).json()] == ["demo"]          # new user: only the sample
+    r = c.post("/v1/datasets", files={"file": ("r.csv", SAMPLE)}, data={"name": "Oct + Nov", "files": json.dumps(["oct.csv", "nov.csv"])}, headers=a)
+    assert r.status_code == 200, r.text; did = r.json()["dataset_id"]
+    mine = c.get("/v1/datasets", headers=a).json(); assert [d["id"] for d in mine] == ["demo", did]
+    assert mine[1]["name"] == "Oct + Nov" and mine[1]["files"] == ["oct.csv", "nov.csv"] and mine[1]["products"] == 40
+    assert [d["id"] for d in c.get("/v1/datasets", headers=b).json()] == ["demo"]           # Ben cannot see Anu's data
+    assert c.get(f"/v1/datasets/{did}/products", headers=b).status_code == 404
+    assert c.get(f"/v1/datasets/{did}/products", headers=a).json()["name"] == "Oct + Nov"
+    sku = c.get(f"/v1/datasets/{did}/summary", headers=a).json()["cases"][0]["sku"]
+    run = c.post(f"/v1/datasets/{did}/cases/{sku}/runs", json={}, headers=a).json()
+    c.post(f"/v1/datasets/demo/cases/{sku}/runs", json={}, headers=b)
+    runs = c.get("/v1/runs", headers=a).json(); assert [x["run_id"] for x in runs] == [run["run_id"]] and runs[0]["dataset"] == "Oct + Nov"
+    assert c.get(f"/v1/runs?dataset={did}", headers=a).json()[0]["product"]
+    assert c.get(f"/v1/runs/{run['run_id']}", headers=b).status_code == 404                  # nor her results
+    saved = c.get(f"/v1/runs/{run['run_id']}", headers=a).json(); assert saved["case"]["sku"] == sku and set(saved["outputs"]) == {"reason", "listing", "fit", "abuse", "coach"}
+    assert c.get("/v1/datasets", headers=a).json()[1]["runs"] == 1
+    assert all(e["actor"] == "anu@example.com" for e in c.get("/v1/audit", headers=a).json())
+    assert c.patch(f"/v1/datasets/{did}", json={"name": "Q4 returns"}, headers=b).status_code == 404
+    assert c.patch(f"/v1/datasets/{did}", json={"name": "Q4 returns"}, headers=a).json()["ok"]
+    assert c.get("/v1/datasets", headers=a).json()[1]["name"] == "Q4 returns"
+    assert c.delete("/v1/datasets/demo", headers=a).status_code == 404                        # the sample cannot be deleted
+    assert c.delete(f"/v1/datasets/{did}", headers=b).status_code == 404
+    assert c.delete(f"/v1/datasets/{did}", headers=a).json()["ok"]
+    assert [d["id"] for d in c.get("/v1/datasets", headers=a).json()] == ["demo"] and c.get("/v1/runs", headers=a).json() == []
+
+def test_forgot_and_reset_password(monkeypatch):
+    sent = []
+    async def fake_mail(to, subject, text, html): sent.append((to, text))
+    monkeypatch.setattr(main, "send_mail", fake_mail)
+    old = _user("Reset Me", "reset@example.com")
+    r = c.post("/v1/auth/forgot", json={"email": "nobody@example.com"}); assert r.status_code == 200 and not sent   # same answer, no email
+    assert c.post("/v1/auth/forgot", json={"email": "Reset@Example.com"}).json()["ok"] and sent[0][0] == "reset@example.com"
+    token = sent[0][1].split("#reset=")[1].split()[0]
+    assert c.post("/v1/auth/reset", json={"token": "x" * 40, "password": "newpassword1"}).status_code == 400
+    assert c.post("/v1/auth/reset", json={"token": token, "password": "short"}).status_code == 422
+    r = c.post("/v1/auth/reset", json={"token": token, "password": "newpassword1"}); assert r.status_code == 200 and r.json()["user"]["email"] == "reset@example.com"
+    assert c.get("/v1/auth/me", headers=old).status_code == 401                                   # old sessions signed out
+    assert c.post("/v1/auth/reset", json={"token": token, "password": "another123"}).status_code == 400   # link works once
+    assert c.post("/v1/auth/login", json={"email": "reset@example.com", "password": "password123"}).status_code == 401
+    assert c.post("/v1/auth/login", json={"email": "reset@example.com", "password": "newpassword1"}).status_code == 200
+    for _ in range(4): c.post("/v1/auth/forgot", json={"email": "reset@example.com"})
+    assert len(sent) == 3                                                                         # at most 3 emails an hour

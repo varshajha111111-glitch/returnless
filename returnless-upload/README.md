@@ -5,7 +5,7 @@ Returns intelligence for online marketplaces. An AI agent team finds why product
 | Folder | What it is |
 |---|---|
 | `web/` | Animated product UI (served by the backend; also works alone in rules-only mode, or inside Claude) |
-| `backend/` | Real API: CSV ingest + column mapping, rules engine, 5 agents + orchestrator, human approval, signed webhook, audit log, tests |
+| `backend/` | Real API: CSV ingest + column mapping, rules engine, 5 agents + orchestrator, accounts with private workspaces, saved datasets and results, audit log, tests |
 
 ## Start it on a Mac
 Double-click `start.command`. The first start installs what it needs (internet required); then your browser opens `http://127.0.0.1:8765`. Keep the Terminal window open while you use it.

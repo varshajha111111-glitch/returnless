@@ -3,7 +3,7 @@
 1. **Synthetic data only** – seeded generator; labelled on every screen.
 2. **No personal data** – no names, phones, addresses or pincodes in any prompt.
 3. **Fairness** – gender, religion, caste, region and pincode are excluded; group-fairness audit required before any pilot.
-4. **Human in the loop** – agents draft, people approve. Nothing is sent or penalised automatically.
+4. **Suggestions only** – agents draft and explain; people decide what to do. Nothing is sent, changed or penalised automatically.
 5. **Explainable** – risk scores show drivers; agents only use facts they are given.
 6. **Grounded** – rules compute numbers; AI explains. Outputs are validated and fall back to rules.
 7. **Safe language** – abuse findings are "signals for human review"; a lint rewrites accusatory words.

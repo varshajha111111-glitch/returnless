@@ -13,7 +13,7 @@ services:
         sync: false          # free Neon Postgres connection string; keeps data permanently
       - key: GEMINI_API_KEY
         sync: false
-      - key: DEMO_INBOX
-        value: "1"
-      - key: WEBHOOK_SECRET
-        generateValue: true
+      - key: BREVO_API_KEY
+        sync: false          # free Brevo key for password-reset emails
+      - key: MAIL_FROM
+        sync: false          # sender address verified in Brevo

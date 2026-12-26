@@ -1,6 +1,6 @@
 """Agent team: orchestrator + 5 specialists. Rules (engine.py) compute the numbers; agents only explain and draft.
 Guardrails: grounded facts only, no personal data or protected attributes, accusation lint, shape validation,
-rules fallback on any failure, human approval gate (see main.py)."""
+rules fallback on any failure; drafts are suggestions only and nothing is sent automatically."""
 import asyncio, hashlib, json, os, re, shutil, tempfile
 from .engine import REASON_LABEL
 
@@ -74,7 +74,7 @@ def fallback(kind, s):
         return {"headline": f"Signals worth a human look: {pc(s['sh']['abuse'])} of returns.",
                 "signals": [f"Returns in the last 2 days of the window: {pc(s['late'])}", f"Repeat returners among returns: {pc(s['rep'])}", f"COD share: {pc(s['cod'])}"],
                 "review_steps": ["Sample 20 returns and check condition photos.", "Review only repeat patterns, not single events.", "Give the customer a chance to explain."],
-                "fairness_note": "Signals use behaviour on this product only; no personal attributes. Any action needs human approval."}
+                "fairness_note": "Signals use behaviour on this product only; no personal attributes. Any action is for a person to decide."}
     return {"subject": f"Ideas to cut returns on {s['name']}",
             "message": f"Hi {s['seller']} team, {s['name']} sees more returns than similar products, mostly around {REASON_LABEL[t[0]].lower()}. A few quick updates to the size chart and photos usually help. We can test them together and share results.",
             "next_steps": ["Re-measure and update the size chart", "Re-shoot the hero image in daylight", "Agree a 4-week test with a control group"]}
@@ -226,10 +226,10 @@ async def run_agents(s, use_ai=True, emit=lambda e: None):
     if live:
         try:
             heads = {k: (v.get("headline") or v.get("subject")).replace(s["seller"], pseudo(s["seller"])) for k, v in out.items()}
-            p = ("ROLE: Orchestrator. Write a briefing for a category head (3 short sentences, up to 60 words in total) and the single decision needed, as one yes/no question up to 25 words about a 4-week test with a 50% control group.\nDATA:\n" + json.dumps({"case": facts(s), "agent_headlines": heads}) +
-                 '\nReturn JSON: {"briefing":string,"decision":string}')
+            p = ("ROLE: Orchestrator. Write a briefing for a category head (3 short sentences, up to 60 words in total) and one recommended next step (one sentence, up to 25 words) that is reversible and testable, such as a 4-week test with a 50% control group.\nDATA:\n" + json.dumps({"case": facts(s), "agent_headlines": heads}) +
+                 '\nReturn JSON: {"briefing":string,"next_step":string}')
             brief = lint(parse_json(await llm_call(p)), st)
-            if not all(isinstance(brief.get(k), str) for k in ("briefing", "decision")): raise ValueError("shape")
+            if not all(isinstance(brief.get(k), str) for k in ("briefing", "next_step")): raise ValueError("shape")
             brief = restore_name(brief, s)
         except Exception as e:
             brief = None
@@ -237,7 +237,7 @@ async def run_agents(s, use_ai=True, emit=lambda e: None):
     if not brief:
         t = top_reasons(s)[:2]
         brief = {"briefing": f"{s['name']} loses Rs {s['excess']:,.0f} above the category norm. The main causes are {REASON_LABEL[t[0]].lower()} and {REASON_LABEL[t[1]].lower()}; size, photo and quality reasons make up {pc(s['sh']['size'] + s['sh']['shown'] + s['sh']['qual'])} of its returns. A short seller-coached test with a control group can confirm it.",
-                 "decision": "Approve a 4-week pilot on this product with a 50% control group?"}
+                 "next_step": "Run a 4-week test on this product with a 50% control group to confirm the fixes work."}
     log.append({"check": "language_lint", "ok": True, "detail": f"rewrote {st['n']} accusatory phrase(s)" if st["n"] else "no accusatory wording found"})
-    log.append({"check": "human_gate", "ok": True, "detail": "waiting for a human decision; nothing is sent or penalised automatically"})
+    log.append({"check": "suggestions_only", "ok": True, "detail": "drafts are suggestions only; nothing is sent, changed or penalised automatically"})
     return {"outputs": out, "modes": modes, "briefing": brief, "guardrail_log": list(log)}

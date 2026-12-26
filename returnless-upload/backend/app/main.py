@@ -1,27 +1,22 @@
 import asyncio, hashlib, hmac, json, os, secrets, time
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Optional
 import httpx
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from . import agents, db, engine
 
 app = FastAPI(title="ReturnLess API", version="0.1.0",
-              description="Returns intelligence for marketplaces. Rules compute, agents explain, humans approve. No shopper personal data is stored; tool users have accounts (name, email, hashed password).")
+              description="Returns intelligence for marketplaces. Rules compute, agents explain and suggest; people decide. No shopper personal data is stored; tool users have accounts (name, email, hashed password).")
 API_KEY = os.getenv("API_KEY", "")
-WEBHOOK_URL = os.getenv("WEBHOOK_URL", ""); WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")
-# Demo mode: with no real customer system, approved plans go to a simulated seller inbox on this same server.
-DEMO_INBOX = os.getenv("DEMO_INBOX") == "1" and not WEBHOOK_URL
-if DEMO_INBOX:
-    WEBHOOK_URL = f"http://127.0.0.1:{os.getenv('PORT', '8000')}/demo/webhook"
-    WEBHOOK_SECRET = WEBHOOK_SECRET or secrets.token_hex(16)
 if os.getenv("ALLOWED_ORIGINS"):   # only needed when the page is hosted on a different site
     app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in os.environ["ALLOWED_ORIGINS"].split(",")], allow_methods=["GET", "POST"], allow_headers=["x-api-key", "authorization", "content-type"])
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = Path(os.getenv("WEB_PAGE", ROOT.parent / "web" / "index.html"))
-db.x("insert or replace into datasets values(?,?,?,?,?)", ("demo", "Synthetic demo marketplace", time.time(), "[]", (ROOT / "sample" / "demo_products.json").read_text()))
+SAMPLE_NAME = "Sample marketplace (synthetic)"
+db.x("insert or replace into datasets(id,name,created,notes,skus) values(?,?,?,?,?)", ("demo", SAMPLE_NAME, time.time(), "[]", (ROOT / "sample" / "demo_products.json").read_text()))
 
 
 # ---------- accounts ----------
@@ -66,6 +61,15 @@ def auth(x_api_key: str = Header(default=""), authorization: str = Header(defaul
     raise HTTPException(401, "Please log in (or send the X-API-Key header).")
 
 
+def me_of(actor: str):
+    """The signed-in person's email, or None for the admin key / local use (they see everything)."""
+    return actor if "@" in actor else None
+
+
+def visible(owner, actor):
+    m = me_of(actor); return m is None or owner == m   # items from before accounts existed (no owner) are admin-only
+
+
 EMAIL = r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$"
 class Signup(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -99,6 +103,69 @@ def login(b: Login):
     return {"token": _new_session(r[0]["id"]), "user": {"name": r[0]["name"], "email": email}}
 
 
+MAIL_KEY = os.getenv("BREVO_API_KEY", ""); MAIL_FROM = os.getenv("MAIL_FROM", "")
+_reset_asks: dict = {}
+
+
+def public_url(request: Request) -> str:
+    return (os.getenv("PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL") or str(request.base_url)).rstrip("/")
+
+
+async def send_mail(to: str, subject: str, text: str, html: str):
+    """Free transactional email through Brevo's HTTP API (free plan: 300 emails a day). Without a key, the message is
+    written to the server log instead, so an admin can still help someone."""
+    if not (MAIL_KEY and MAIL_FROM):
+        print(f"[email not configured] to={to} subject={subject}\n{text}", flush=True); return False
+    try:
+        async with httpx.AsyncClient(timeout=15) as c:
+            r = await c.post("https://api.brevo.com/v3/smtp/email", headers={"api-key": MAIL_KEY, "accept": "application/json"},
+                             json={"sender": {"name": "ReturnLess", "email": MAIL_FROM}, "to": [{"email": to}], "subject": subject, "textContent": text, "htmlContent": html})
+        if r.status_code >= 300: print(f"[email failed] status={r.status_code}", flush=True)
+        return r.status_code < 300
+    except Exception as e:
+        print(f"[email failed] {type(e).__name__}", flush=True); return False
+
+
+class Forgot(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(max_length=254)
+class Reset(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=20, max_length=200); password: str = Field(min_length=8, max_length=200)
+
+
+@app.post("/v1/auth/forgot", summary="Email a password-reset link (valid 30 minutes). Always answers the same way, so it cannot be used to find accounts.")
+def forgot(b: Forgot, request: Request, tasks: BackgroundTasks):
+    email, now = b.email.strip().lower(), time.time()
+    asks = [t for t in _reset_asks.get(email, []) if now - t < 3600]
+    r = db.q("select id, name from users where email=?", (email,))
+    if r and len(asks) < 3:
+        _reset_asks[email] = asks + [now]
+        t = secrets.token_urlsafe(32)
+        db.x("delete from resets where user_id=? or expires<?", (r[0]["id"], now))
+        db.x("insert into resets values(?,?,?)", (_tok(t), r[0]["id"], now + 1800))
+        link = f"{public_url(request)}/#reset={t}"
+        name = r[0]["name"].split(" ")[0]
+        text = f"Hi {name},\n\nSomeone asked to reset your ReturnLess password. Open this link within 30 minutes to choose a new one:\n{link}\n\nIf this wasn't you, ignore this email; your password stays the same."
+        html = (f"<p>Hi {name},</p><p>Someone asked to reset your ReturnLess password. This link works for 30 minutes:</p>"
+                f'<p><a href="{link}" style="background:#4F46E5;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block">Choose a new password</a></p>'
+                "<p>If this wasn't you, ignore this email; your password stays the same.</p><p>ReturnLess</p>")
+        tasks.add_task(send_mail, email, "Reset your ReturnLess password", text, html)
+        db.audit(email, "password_reset_requested", {})
+    return {"ok": True, "message": "If an account exists for that email, a reset link is on its way. It works for 30 minutes."}
+
+
+@app.post("/v1/auth/reset", summary="Set a new password with the link from the email. Signs out every other session.")
+def reset(b: Reset):
+    r = db.q("select r.user_id, u.email, u.name from resets r join users u on u.id = r.user_id where r.token=? and r.expires>?", (_tok(b.token), time.time()))
+    if not r: raise HTTPException(400, "This reset link has expired or was already used. Please ask for a new one.")
+    uid, email = r[0]["user_id"], r[0]["email"]
+    db.x("update users set pw=? where id=?", (_pw_hash(b.password), uid))
+    db.x("delete from sessions where user_id=?", (uid,)); db.x("delete from resets where user_id=?", (uid,))
+    _fails.pop(email, None); db.audit(email, "password_reset", {})
+    return {"token": _new_session(uid), "user": {"name": r[0]["name"], "email": email}}
+
+
 @app.get("/v1/auth/me")
 def me(authorization: str = Header(default="")):
     u = _user_for(authorization[7:].strip()) if authorization[:7].lower() == "bearer " else None
@@ -114,7 +181,7 @@ def logout(authorization: str = Header(default="")):
 
 @app.get("/healthz")
 def healthz(): return {"ok": True, "service": "returnless", "ai_enabled": bool(agents.provider()), "ai_provider": agents.provider(), "model": agents.model_name(),
-                       "auth": bool(API_KEY), "webhook": bool(WEBHOOK_URL), "simulated_inbox": DEMO_INBOX, "database": db.KIND, "accounts": True, "signup_code": bool(SIGNUP_CODE)}
+                       "auth": bool(API_KEY), "database": db.KIND, "accounts": True, "signup_code": bool(SIGNUP_CODE), "email": bool(MAIL_KEY and MAIL_FROM)}
 
 
 @app.get("/", include_in_schema=False)
@@ -126,7 +193,7 @@ def page():
 # ---------- 1. ingest ----------
 @app.post("/v1/datasets", summary="Upload a returns CSV. Optional mapping and returned_values; otherwise auto-matched.")
 async def create_dataset(file: UploadFile = File(...), name: str = Form(""), mapping: str = Form(""), returned_values: str = Form(""),
-                         actor: str = Depends(auth)):
+                         files: str = Form(""), actor: str = Depends(auth)):
     raw = await file.read()
     if len(raw) > 25_000_000: raise HTTPException(413, "File over 25 MB.")
     try:
@@ -158,16 +225,21 @@ async def create_dataset(file: UploadFile = File(...), name: str = Form(""), map
     try: skus, notes = engine.aggregate(header, rows, auto, rv, pii)
     except ValueError as e: raise HTTPException(422, str(e))
     did = db.uid("ds")
-    db.x("insert into datasets values(?,?,?,?,?)", (did, name or file.filename, time.time(), json.dumps(notes), json.dumps(skus)))
+    try: src = [str(f)[:200] for f in json.loads(files)][:50] if files else []
+    except (json.JSONDecodeError, TypeError): src = []
+    meta = {"files": src or [file.filename], "order_lines": len(rows), "products": len(skus),
+            "orders": sum(k["orders"] for k in skus), "returns": sum(k["returns"] for k in skus)}
+    db.x("insert into datasets(id,name,created,notes,skus,owner,meta) values(?,?,?,?,?,?,?)",
+         (did, (name or file.filename or "My data")[:120], time.time(), json.dumps(notes), json.dumps(skus), me_of(actor), json.dumps(meta)))
     db.audit(actor, "dataset_created", {"dataset": did, "products": len(skus), "order_lines": len(rows), "notes": notes})
     return {"dataset_id": did, "products": len(skus), "order_lines": len(rows), "data_quality_notes": notes,
             "privacy": "Raw rows and customer IDs were not stored; only per-product aggregates."}
 
 
 def excess(s): return max(0, (s["rate"] - s["bench"]) * s["orders"]) * engine.rupee_cost(s["price"])
-def load(did):
+def load(did, actor):
     r = db.q("select * from datasets where id=?", (did,))
-    if not r: raise HTTPException(404, "Unknown dataset.")
+    if not r or (did != "demo" and not visible(r[0].get("owner"), actor)): raise HTTPException(404, "Unknown dataset.")
     skus = json.loads(r[0]["skus"])
     for s in skus: s["excess"] = excess(s); s["cost"] = s["returns"] * engine.rupee_cost(s["price"])
     return r[0], skus
@@ -175,12 +247,50 @@ def load(did):
 
 @app.get("/v1/datasets/{did}/summary")
 def summary(did: str, actor: str = Depends(auth)):
-    d, skus = load(did); return {"dataset_id": did, "name": d["name"], "notes": json.loads(d["notes"]), **engine.summarize(skus)}
+    d, skus = load(did, actor); return {"dataset_id": did, "name": d["name"], "notes": json.loads(d["notes"]), **engine.summarize(skus)}
 
 
 @app.get("/v1/datasets/{did}/products", summary="Per-product totals that the dashboard draws")
 def products(did: str, actor: str = Depends(auth)):
-    d, skus = load(did); return {"dataset_id": did, "name": d["name"], "notes": json.loads(d["notes"]), "products": skus}
+    d, skus = load(did, actor); return {"dataset_id": did, "name": d["name"], "notes": json.loads(d["notes"]), "products": skus, "sample": did == "demo"}
+
+
+@app.get("/v1/datasets", summary="Your saved datasets (newest first), after the shared synthetic sample")
+def list_datasets(actor: str = Depends(auth)):
+    m = me_of(actor)
+    rows = db.q("select id, name, created, meta, owner from datasets where id<>'demo' and owner=? order by created desc", (m,)) if m else \
+           db.q("select id, name, created, meta, owner from datasets where id<>'demo' order by created desc limit 200")
+    counts = {}
+    for r in (db.q("select dataset_id, count(*) n from runs where owner=? group by dataset_id", (m,)) if m else db.q("select dataset_id, count(*) n from runs group by dataset_id")):
+        counts[r["dataset_id"]] = r["n"]
+    out = [{"id": "demo", "name": SAMPLE_NAME, "sample": True, "created": None, "files": [], "products": 120, "runs": counts.get("demo", 0)}]
+    for r in rows:
+        meta = json.loads(r["meta"] or "{}")
+        out.append({"id": r["id"], "name": r["name"], "sample": False, "created": r["created"], "runs": counts.get(r["id"], 0), **meta})
+    return out
+
+
+def own_dataset(did, actor):
+    r = db.q("select id, owner from datasets where id=?", (did,))
+    if not r or did == "demo" or not visible(r[0]["owner"], actor): raise HTTPException(404, "Unknown dataset.")
+
+
+class Rename(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)
+
+
+@app.patch("/v1/datasets/{did}", summary="Rename one of your datasets")
+def rename_dataset(did: str, b: Rename, actor: str = Depends(auth)):
+    own_dataset(did, actor); db.x("update datasets set name=? where id=?", (b.name.strip(), did))
+    db.audit(actor, "dataset_renamed", {"dataset": did}); return {"ok": True}
+
+
+@app.delete("/v1/datasets/{did}", summary="Delete one of your datasets and its agent runs")
+def delete_dataset(did: str, actor: str = Depends(auth)):
+    own_dataset(did, actor)
+    db.x("delete from runs where dataset_id=?", (did,)); db.x("delete from datasets where id=?", (did,))
+    db.audit(actor, "dataset_deleted", {"dataset": did}); return {"ok": True}
 
 
 class Column(BaseModel):
@@ -204,9 +314,9 @@ class RunReq(BaseModel):
     use_ai: bool = True
 
 
-@app.post("/v1/datasets/{did}/cases/{sku}/runs", summary="Run the agent team on one product. Result waits for human approval.")
+@app.post("/v1/datasets/{did}/cases/{sku}/runs", summary="Run the agent team on one product. The result is saved to your workspace.")
 async def run_case(did: str, sku: str, body: RunReq = RunReq(), actor: str = Depends(auth)):
-    _, skus = load(did)
+    _, skus = load(did, actor)
     s = next((k for k in skus if k["id"] == sku), None)
     if not s: raise HTTPException(404, "Unknown product in this dataset.")
     return save_run(did, s, await agents.run_agents(s, body.use_ai), actor)
@@ -214,7 +324,7 @@ async def run_case(did: str, sku: str, body: RunReq = RunReq(), actor: str = Dep
 
 @app.post("/v1/datasets/{did}/cases/{sku}/runs/stream", summary="Same as above, but sends each agent's result as soon as it is ready (one JSON object per line).")
 async def stream_case(did: str, sku: str, body: RunReq = RunReq(), actor: str = Depends(auth)):
-    _, skus = load(did)
+    _, skus = load(did, actor)
     s = next((k for k in skus if k["id"] == sku), None)
     if not s: raise HTTPException(404, "Unknown product in this dataset.")
     async def events():
@@ -229,71 +339,39 @@ async def stream_case(did: str, sku: str, body: RunReq = RunReq(), actor: str = 
 
 def save_run(did, s, res, actor):
     sku, rid = s["id"], db.uid("run")
-    db.x("insert into runs values(?,?,?,?,?,?,?)", (rid, did, sku, time.time(), "pending_approval", json.dumps(res), ""))
+    case = {"sku": sku, "name": s["name"], "excess_cost_inr": round(excess(s))}
+    db.x("insert into runs(id,dataset_id,sku,created,status,payload,decision,owner) values(?,?,?,?,?,?,?,?)",
+         (rid, did, sku, time.time(), "saved", json.dumps({**res, "case": case}), "", me_of(actor)))
     db.audit(actor, "run_created", {"run": rid, "dataset": did, "sku": sku, "modes": res["modes"], "guardrail_log": res["guardrail_log"]})
-    return {"run_id": rid, "status": "pending_approval", "case": {"sku": sku, "name": s["name"], "excess_cost_inr": round(excess(s))}, **res}
+    return {"run_id": rid, "dataset_id": did, "created": time.time(), "case": case, **res}
 
 
-@app.get("/v1/runs")
-def list_runs(limit: int = 20, actor: str = Depends(auth)):
-    rows = db.q("select * from runs order by created desc limit ?", (max(1, min(limit, 100)),))
-    return [{"run_id": r["id"], "sku": r["sku"], "created": r["created"], "status": r["status"], "briefing": json.loads(r["payload"])["briefing"],
-             "modes": json.loads(r["payload"])["modes"], "decision": json.loads(r["decision"] or "null")} for r in rows]
+@app.get("/v1/runs", summary="Your saved agent runs, newest first. Optional dataset filter.")
+def list_runs(limit: int = 20, dataset: str = "", actor: str = Depends(auth)):
+    m, n = me_of(actor), max(1, min(limit, 200))
+    where, args = [], []
+    if m: where.append("r.owner=?"); args.append(m)
+    if dataset: where.append("r.dataset_id=?"); args.append(dataset)
+    rows = db.q("select r.*, d.name dname from runs r left join datasets d on d.id = r.dataset_id" + (" where " + " and ".join(where) if where else "") +
+                " order by r.created desc limit ?", (*args, n))
+    out = []
+    for r in rows:
+        p = json.loads(r["payload"])
+        out.append({"run_id": r["id"], "sku": r["sku"], "product": (p.get("case") or {}).get("name", r["sku"]), "dataset_id": r["dataset_id"],
+                    "dataset": r["dname"] or "(deleted dataset)", "created": r["created"], "briefing": p["briefing"], "modes": p["modes"]})
+    return out
+
+
+def own_run(rid, actor):
+    r = db.q("select * from runs where id=?", (rid,))
+    if not r or not visible(r[0].get("owner"), actor): raise HTTPException(404, "Unknown run.")
+    return r[0]
 
 
 @app.get("/v1/runs/{rid}")
 def get_run(rid: str, actor: str = Depends(auth)):
-    r = db.q("select * from runs where id=?", (rid,))
-    if not r: raise HTTPException(404, "Unknown run.")
-    r = r[0]; return {"run_id": rid, "status": r["status"], "decision": json.loads(r["decision"] or "null"), **json.loads(r["payload"])}
-
-
-class Decision(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    decision: Literal["approve", "request_changes"]
-    decided_by: str = Field(min_length=2, max_length=80)
-    note: Optional[str] = Field(default=None, max_length=500)
-
-
-@app.post("/v1/runs/{rid}/decision", summary="Human decision. Only an approval can trigger the outbound webhook.")
-async def decide(rid: str, body: Decision, actor: str = Depends(auth)):
-    r = db.q("select * from runs where id=?", (rid,))
-    if not r: raise HTTPException(404, "Unknown run.")
-    r = r[0]
-    if r["status"] != "pending_approval": raise HTTPException(409, f"Run already {r['status']}.")
-    status = "approved" if body.decision == "approve" else "changes_requested"
-    hook = {"sent": False, "reason": "not approved" if status != "approved" else "no WEBHOOK_URL configured"}
-    if status == "approved" and WEBHOOK_URL:
-        p = json.loads(r["payload"])
-        payload = json.dumps({"event": "returnless.plan_approved", "run_id": rid, "dataset_id": r["dataset_id"], "sku": r["sku"], "approved_by": body.decided_by,
-                              "seller_message": p["outputs"]["coach"], "fit_nudge": p["outputs"]["fit"], "listing_fixes": p["outputs"]["listing"],
-                              "test_plan": "50% holdout for 4 weeks"}).encode()
-        sig = hmac.new(WEBHOOK_SECRET.encode(), payload, hashlib.sha256).hexdigest()
-        try:
-            async with httpx.AsyncClient(timeout=10) as c:
-                resp = await c.post(WEBHOOK_URL, content=payload, headers={"content-type": "application/json", "x-returnless-signature": sig})
-            hook = {"sent": resp.status_code < 300, "http_status": resp.status_code, "simulated": DEMO_INBOX}
-            if resp.status_code >= 300: hook["reason"] = f"receiver answered {resp.status_code}"
-        except Exception as e: hook = {"sent": False, "reason": f"webhook error: {type(e).__name__}"}
-    dec = {"decision": body.decision, "decided_by": body.decided_by, "note": body.note, "at": time.time(), "webhook": hook}
-    db.x("update runs set status=?, decision=? where id=?", (status, json.dumps(dec), rid))
-    db.audit(body.decided_by, "decision_" + body.decision, {"run": rid, "webhook": hook})
-    return {"run_id": rid, "status": status, "webhook": hook}
-
-
-# ---------- simulated seller system (demo only) ----------
-@app.post("/demo/webhook", include_in_schema=False)
-async def demo_webhook(request: Request, x_returnless_signature: str = Header(default="")):
-    """Plays the marketplace's own system: accepts a plan only if its signature is genuine."""
-    body = await request.body()
-    good = hmac.new(WEBHOOK_SECRET.encode(), body, hashlib.sha256).hexdigest()
-    if not DEMO_INBOX or not hmac.compare_digest(good, x_returnless_signature): raise HTTPException(401, "Bad signature.")
-    db.x("insert into inbox(ts,payload) values(?,?)", (time.time(), body.decode())); return {"ok": True}
-
-
-@app.get("/v1/inbox", summary="Plans delivered to the simulated seller inbox")
-def inbox(actor: str = Depends(auth)):
-    return [{"ts": r["ts"], **json.loads(r["payload"])} for r in db.q("select * from inbox order by id desc limit 20")]
+    r = own_run(rid, actor)
+    return {"run_id": rid, "dataset_id": r["dataset_id"], "created": r["created"], **json.loads(r["payload"])}
 
 
 # ---------- 3. checkout risk + impact ----------
@@ -326,5 +404,6 @@ def impact(b: ImpactReq, actor: str = Depends(auth)):
 # ---------- 4. audit ----------
 @app.get("/v1/audit")
 def audit(limit: int = 100, actor: str = Depends(auth)):
-    rows = db.q("select * from audit order by id desc limit ?", (max(1, min(limit, 500)),))
+    m, n = me_of(actor), max(1, min(limit, 500))
+    rows = db.q("select * from audit where actor=? order by id desc limit ?", (m, n)) if m else db.q("select * from audit order by id desc limit ?", (n,))
     return [{**r, "detail": json.loads(r["detail"])} for r in rows]

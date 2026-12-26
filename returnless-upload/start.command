@@ -12,7 +12,6 @@ if [ ! -f .venv/ready ]; then
   python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt && touch .venv/ready || fail "Installation failed. Check your internet connection and try again."
 fi
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
-export DEMO_INBOX="${DEMO_INBOX:-1}"
 # No API key? Use the Claude Code login on this computer for live agents.
 export RETURNLESS_USE_CLAUDE_CLI="${RETURNLESS_USE_CLAUDE_CLI:-1}"
 (for _ in $(seq 60); do curl -s "$URL/healthz" >/dev/null && { [ -n "$NO_OPEN" ] || open "$URL"; break; }; sleep 0.5; done) &
