@@ -1,0 +1,20 @@
+# Render.com blueprint (free web service). Dashboard -> New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: returnless
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: API_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false          # free Neon Postgres connection string; keeps all data permanently (without it data resets on every restart)
+      - key: GEMINI_API_KEY
+        sync: false          # free key from aistudio.google.com; without it agents run in rules-only mode
+      - key: WEBHOOK_URL
+        sync: false          # optional: where approved plans are posted
+      - key: DEMO_INBOX
+        value: "1"           # with no WEBHOOK_URL, approved plans go to the simulated inbox
+      - key: WEBHOOK_SECRET
+        generateValue: true
