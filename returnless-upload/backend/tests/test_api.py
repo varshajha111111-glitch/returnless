@@ -146,20 +146,6 @@ def test_workspaces_are_private_and_datasets_are_saved():
     assert c.delete(f"/v1/datasets/{did}", headers=a).json()["ok"]
     assert [d["id"] for d in c.get("/v1/datasets", headers=a).json()] == ["demo"] and c.get("/v1/runs", headers=a).json() == []
 
-def test_forgot_and_reset_password(monkeypatch):
-    sent = []
-    async def fake_mail(to, subject, text, html): sent.append((to, text))
-    monkeypatch.setattr(main, "send_mail", fake_mail)
-    old = _user("Reset Me", "reset@example.com")
-    r = c.post("/v1/auth/forgot", json={"email": "nobody@example.com"}); assert r.status_code == 200 and not sent   # same answer, no email
-    assert c.post("/v1/auth/forgot", json={"email": "Reset@Example.com"}).json()["ok"] and sent[0][0] == "reset@example.com"
-    token = sent[0][1].split("#reset=")[1].split()[0]
-    assert c.post("/v1/auth/reset", json={"token": "x" * 40, "password": "newpassword1"}).status_code == 400
-    assert c.post("/v1/auth/reset", json={"token": token, "password": "short"}).status_code == 422
-    r = c.post("/v1/auth/reset", json={"token": token, "password": "newpassword1"}); assert r.status_code == 200 and r.json()["user"]["email"] == "reset@example.com"
-    assert c.get("/v1/auth/me", headers=old).status_code == 401                                   # old sessions signed out
-    assert c.post("/v1/auth/reset", json={"token": token, "password": "another123"}).status_code == 400   # link works once
-    assert c.post("/v1/auth/login", json={"email": "reset@example.com", "password": "password123"}).status_code == 401
-    assert c.post("/v1/auth/login", json={"email": "reset@example.com", "password": "newpassword1"}).status_code == 200
-    for _ in range(4): c.post("/v1/auth/forgot", json={"email": "reset@example.com"})
-    assert len(sent) == 3                                                                         # at most 3 emails an hour
+def test_no_password_reset():
+    assert c.post("/v1/auth/forgot", json={"email": "a@example.com"}).status_code in (404, 405)
+    assert c.post("/v1/auth/reset", json={"token": "x" * 40, "password": "newpassword1"}).status_code in (404, 405)

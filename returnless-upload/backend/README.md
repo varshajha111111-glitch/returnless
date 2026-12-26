@@ -10,7 +10,7 @@ Rules compute. Agents explain and suggest. People decide. No shopper personal da
 5. `POST /v1/risk/score` checkout return-risk (rejects pincode, gender, name with HTTP 422)
 6. `POST /v1/impact` ROI range and holdout sample size
 7. `GET /v1/audit` your uploads, runs and logins
-8. `POST /v1/auth/signup`, `/login`, `/logout`, `/forgot`, `/reset`, `GET /v1/auth/me` accounts (each person sees only their own workspace)
+8. `POST /v1/auth/signup`, `/login`, `/logout`, `GET /v1/auth/me` accounts (each person sees only their own workspace)
 
 `GET /` serves the web page. Dataset `demo` (synthetic) is always available.
 

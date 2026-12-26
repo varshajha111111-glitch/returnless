@@ -12,7 +12,3 @@ services:
         sync: false          # free Neon Postgres connection string; keeps all data permanently (without it data resets on every restart)
       - key: GEMINI_API_KEY
         sync: false          # free key from aistudio.google.com; without it agents run in rules-only mode
-      - key: BREVO_API_KEY
-        sync: false          # free Brevo key (brevo.com) so "Forgot password" emails are sent
-      - key: MAIL_FROM
-        sync: false          # the sender email you verified in Brevo

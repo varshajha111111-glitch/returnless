@@ -93,7 +93,7 @@ nav.tabs button:hover,nav.tabs button.on{color:var(--ink)}
    <div class="authtabs" role="tablist"><button type="button" role="tab" data-m="login" class="on">Log in</button><button type="button" role="tab" data-m="signup">Sign up</button></div>
    <label class="af" id="fName" hidden><span>Full name</span><input id="aName" autocomplete="name" maxlength="80" placeholder="Priya Sharma"></label>
    <label class="af" id="fEmail"><span>Work email</span><input id="aEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@company.com"></label>
-   <div class="af" id="fPw"><span class="pwrow"><label for="aPw" id="pwLab">Password</label><button type="button" class="linkb" id="aForgot">Forgot password?</button></span><input id="aPw" type="password" autocomplete="current-password" maxlength="200" placeholder="Your password"></div>
+   <div class="af" id="fPw"><span class="pwrow"><label for="aPw" id="pwLab">Password</label></span><input id="aPw" type="password" autocomplete="current-password" maxlength="200" placeholder="Your password"></div>
    <label class="af" id="fCode" hidden><span>Invite code</span><input id="aCode" maxlength="100" autocomplete="off"></label>
    <p class="aerr" id="aErr" role="alert"></p>
    <p class="aok" id="aOk" role="status"></p>
@@ -520,7 +520,7 @@ let AM='login',RESET='';const AL={login:'Log in',signup:'Create account',forgot:
 function setMode(m){AM=m;const tab=m==='login'||m==='signup';
  document.querySelectorAll('.authtabs button').forEach(b=>{b.classList.toggle('on',b.dataset.m===m);b.setAttribute('aria-selected',b.dataset.m===m)});
  document.querySelector('.authtabs').hidden=!tab;$('fName').hidden=m!=='signup';$('fCode').hidden=!(m==='signup'&&API.health?.signup_code);
- $('fEmail').hidden=m==='reset';$('fPw').hidden=m==='forgot';$('aForgot').hidden=m!=='login';$('aBack').hidden=tab;
+ $('fEmail').hidden=m==='reset';$('fPw').hidden=m==='forgot';$('aBack').hidden=tab;
  $('pwLab').textContent=m==='reset'?'New password':'Password';
  $('authT').textContent={login:'Welcome back',signup:'Create your account',forgot:'Reset your password',reset:'Choose a new password'}[m];
  $('authSub').textContent={login:'Log in to your ReturnLess workspace.',signup:'Free to use. Your datasets and results are saved to your account.',
@@ -574,7 +574,7 @@ function show(v,push=true){if(!VIEWS.includes(v))v='command';document.querySelec
  document.querySelectorAll('#v-'+v+' .rv').forEach((e,i)=>{e.style.setProperty('--d',Math.min(i*.06,.4)+'s');requestAnimationFrame(()=>e.classList.add('in'))});
  window.scrollTo({top:0});closeSide();if(v==='agents')loadSaved()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
-addEventListener('hashchange',()=>{if(location.hash.startsWith('#reset='))return location.reload();show(location.hash.slice(1),false)});
+addEventListener('hashchange',()=>{show(location.hash.slice(1),false)});
 addEventListener('resize',()=>{const b=document.querySelector('#tabs button.on');if(b){$('ind').style.left=b.offsetLeft+'px';$('ind').style.width=b.offsetWidth+'px'}});
 /* ---------- command center ---------- */
 let kp,CASES=[],sel,sellers;
@@ -786,8 +786,7 @@ async function loadActivity(){if(!API.on){['a-runs','a-audit'].forEach(i=>{$(i).
 async function connect(){const solo=()=>{document.body.classList.add('standalone');showApp();loadSaved()};
  if(self.claude?.use||(!API.base&&!location.protocol.startsWith('http')))return solo();
  let h;try{h=await(await fetch(API.base+'/healthz')).json()}catch(e){return solo()}if(h?.service!=='returnless')return solo();
- API.health=h;const rt=(location.hash.match(/^#reset=([\w-]{20,200})$/)||[])[1];
- if(rt){RESET=rt;history.replaceState(null,'',location.pathname);return showAuth('reset')}
+ API.health=h;
  if(!API.token)return showAuth('login');
  try{DSL=await apiJ('/v1/datasets');API.on=true;showApp();renderAcct();const want=localStorage.getItem(dsKey());await openDataset(DSL.some(d=>d.id===want)?want:'demo',true);
   const c=$('conn');c.textContent='Connected to ReturnLess server';c.className='chip ok';$('mode').textContent=h.ai_enabled?'Live AI · '+h.model:'Rules only: AI not set up on the server';
@@ -797,7 +796,7 @@ async function connect(){const solo=()=>{document.body.classList.add('standalone
   delete seen.risk;delete seen.impact;show(location.hash.slice(1)||'command',false);maybeTour()}
  catch(e){API.on=false;if(!$('authpage').hidden)return;toast('Could not connect: '+e.message)}}
 document.querySelectorAll('.authtabs button').forEach(b=>b.onclick=()=>{setMode(b.dataset.m);(b.dataset.m==='signup'?$('aName'):$('aEmail')).focus()});
-$('aForgot').onclick=()=>{setMode('forgot');$('aEmail').focus()};$('aBack').onclick=()=>{setMode('login');$('aEmail').focus()};
+$('aBack').onclick=()=>{setMode('login');$('aEmail').focus()};
 $('authf').onsubmit=async e=>{e.preventDefault();const err=$('aErr'),okm=$('aOk'),go=$('aGo'),m=AM;err.textContent='';okm.textContent='';
  const name=$('aName').value.trim(),email=$('aEmail').value.trim(),pw=$('aPw').value;
  if(m==='signup'&&name.length<2){err.textContent='Please enter your full name.';$('aName').focus();return}

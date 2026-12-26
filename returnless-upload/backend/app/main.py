@@ -1,8 +1,7 @@
 import asyncio, hashlib, hmac, json, os, secrets, time
 from pathlib import Path
 from typing import Optional
-import httpx
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -103,69 +102,6 @@ def login(b: Login):
     return {"token": _new_session(r[0]["id"]), "user": {"name": r[0]["name"], "email": email}}
 
 
-MAIL_KEY = os.getenv("BREVO_API_KEY", ""); MAIL_FROM = os.getenv("MAIL_FROM", "")
-_reset_asks: dict = {}
-
-
-def public_url(request: Request) -> str:
-    return (os.getenv("PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL") or str(request.base_url)).rstrip("/")
-
-
-async def send_mail(to: str, subject: str, text: str, html: str):
-    """Free transactional email through Brevo's HTTP API (free plan: 300 emails a day). Without a key, the message is
-    written to the server log instead, so an admin can still help someone."""
-    if not (MAIL_KEY and MAIL_FROM):
-        print(f"[email not configured] to={to} subject={subject}\n{text}", flush=True); return False
-    try:
-        async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.post("https://api.brevo.com/v3/smtp/email", headers={"api-key": MAIL_KEY, "accept": "application/json"},
-                             json={"sender": {"name": "ReturnLess", "email": MAIL_FROM}, "to": [{"email": to}], "subject": subject, "textContent": text, "htmlContent": html})
-        if r.status_code >= 300: print(f"[email failed] status={r.status_code}", flush=True)
-        return r.status_code < 300
-    except Exception as e:
-        print(f"[email failed] {type(e).__name__}", flush=True); return False
-
-
-class Forgot(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    email: str = Field(max_length=254)
-class Reset(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    token: str = Field(min_length=20, max_length=200); password: str = Field(min_length=8, max_length=200)
-
-
-@app.post("/v1/auth/forgot", summary="Email a password-reset link (valid 30 minutes). Always answers the same way, so it cannot be used to find accounts.")
-def forgot(b: Forgot, request: Request, tasks: BackgroundTasks):
-    email, now = b.email.strip().lower(), time.time()
-    asks = [t for t in _reset_asks.get(email, []) if now - t < 3600]
-    r = db.q("select id, name from users where email=?", (email,))
-    if r and len(asks) < 3:
-        _reset_asks[email] = asks + [now]
-        t = secrets.token_urlsafe(32)
-        db.x("delete from resets where user_id=? or expires<?", (r[0]["id"], now))
-        db.x("insert into resets values(?,?,?)", (_tok(t), r[0]["id"], now + 1800))
-        link = f"{public_url(request)}/#reset={t}"
-        name = r[0]["name"].split(" ")[0]
-        text = f"Hi {name},\n\nSomeone asked to reset your ReturnLess password. Open this link within 30 minutes to choose a new one:\n{link}\n\nIf this wasn't you, ignore this email; your password stays the same."
-        html = (f"<p>Hi {name},</p><p>Someone asked to reset your ReturnLess password. This link works for 30 minutes:</p>"
-                f'<p><a href="{link}" style="background:#4F46E5;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block">Choose a new password</a></p>'
-                "<p>If this wasn't you, ignore this email; your password stays the same.</p><p>ReturnLess</p>")
-        tasks.add_task(send_mail, email, "Reset your ReturnLess password", text, html)
-        db.audit(email, "password_reset_requested", {})
-    return {"ok": True, "message": "If an account exists for that email, a reset link is on its way. It works for 30 minutes."}
-
-
-@app.post("/v1/auth/reset", summary="Set a new password with the link from the email. Signs out every other session.")
-def reset(b: Reset):
-    r = db.q("select r.user_id, u.email, u.name from resets r join users u on u.id = r.user_id where r.token=? and r.expires>?", (_tok(b.token), time.time()))
-    if not r: raise HTTPException(400, "This reset link has expired or was already used. Please ask for a new one.")
-    uid, email = r[0]["user_id"], r[0]["email"]
-    db.x("update users set pw=? where id=?", (_pw_hash(b.password), uid))
-    db.x("delete from sessions where user_id=?", (uid,)); db.x("delete from resets where user_id=?", (uid,))
-    _fails.pop(email, None); db.audit(email, "password_reset", {})
-    return {"token": _new_session(uid), "user": {"name": r[0]["name"], "email": email}}
-
-
 @app.get("/v1/auth/me")
 def me(authorization: str = Header(default="")):
     u = _user_for(authorization[7:].strip()) if authorization[:7].lower() == "bearer " else None
@@ -181,7 +117,7 @@ def logout(authorization: str = Header(default="")):
 
 @app.get("/healthz")
 def healthz(): return {"ok": True, "service": "returnless", "ai_enabled": bool(agents.provider()), "ai_provider": agents.provider(), "model": agents.model_name(),
-                       "auth": bool(API_KEY), "database": db.KIND, "accounts": True, "signup_code": bool(SIGNUP_CODE), "email": bool(MAIL_KEY and MAIL_FROM)}
+                       "auth": bool(API_KEY), "database": db.KIND, "accounts": True, "signup_code": bool(SIGNUP_CODE)}
 
 
 @app.get("/", include_in_schema=False)
